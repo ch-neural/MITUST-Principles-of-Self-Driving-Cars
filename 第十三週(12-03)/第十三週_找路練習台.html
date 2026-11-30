@@ -57,6 +57,12 @@
   .task .st{font-weight:700;margin-left:6px}
   .task .st.ok{color:var(--ok)}
   .task p{margin:2px 0 6px;font-size:13.5px}
+  details.tip{background:#F3F7FB;border:1px solid #D5E0EA;border-radius:10px;padding:7px 10px;margin:4px 0 8px}
+  details.tip summary{cursor:pointer;font-weight:700;color:var(--navy);font-size:13.5px}
+  details.tip[open] summary{margin-bottom:5px}
+  details.tip p,details.tip li{font-size:13px;line-height:1.55;margin:3px 0}
+  details.tip ol{margin:3px 0;padding-left:20px}
+  details.tip .ex{background:#fff;border-radius:8px;padding:5px 8px}
   .rssin{display:flex;gap:8px;align-items:center}
   .rssin input{flex:1}
   /* 11/30 手機操作：目前任務卡（地圖區最上面）、「記下來」搬到結果下面、最下面改進度表 */
@@ -269,7 +275,7 @@ const fmt = (x, d = 1) => { const s = Number(x).toFixed(d); return LANG === "vi"
 
 /* ── 狀態 ── */
 let presetName = "parking", MAP = parse(PRESETS.parking), edited = false;
-let algo = "astar", tool = "wall", RUN = null, anim = null, shown = null;
+let algo = "astar", tool = "wall", RUN = null, anim = null, shown = null, t5tipOpen = false;
 const T = { t1: null, t2: null, t3: null, t3c: "", t4: null, t5: null, t5raw: "", t5code: "", done: null };
 const key = () => "w13plan1:" + normSid($("sid").value);
 function save() { store.set(key(), JSON.stringify(T)); store.set("w13plan:name", $("name").value); store.set("w13plan:sid", $("sid").value); }
@@ -443,13 +449,30 @@ function renderTasks() {
     noreact: L("別忘了反應的 0.3 秒，這段時間車子還在開。", "Đừng quên 0,3 s phản ứng, lúc đó xe vẫn chạy."),
     stopfront: L("前車停著，不會再往前滑：不用減前車的煞車距離。", "Xe trước đang đứng yên, không trượt thêm: không trừ quãng phanh của xe trước."),
     gen: q.stopped ? L("還不對：前車停著，只要算 反應距離＋我煞車距離。", "Chưa đúng: xe trước đứng yên, chỉ tính quãng phản ứng + mình phanh.") : L("還不對：反應距離＋我煞車距離－前車煞車距離。", "Chưa đúng: quãng phản ứng + mình phanh − xe trước phanh.") };
+  const tip = `<details class="tip" id="t5tip"${t5tipOpen ? " open" : ""}><summary>${L("💡 提示：安全距離怎麼算（點開看）", "💡 Gợi ý: cách tính khoảng cách an toàn (bấm để xem)")}</summary>`
+    + L(`<p><b>安全距離＝反應距離＋我的煞車距離－前車的煞車距離</b></p>
+      <ol><li>先把時速換成每秒幾公尺：時速 ÷ 3.6。</li>
+      <li>反應距離＝速度 × 0.3。反應的 0.3 秒裡，車子還照原來的速度往前開。</li>
+      <li>我的煞車距離＝速度² ÷ 8。我至少用 4 m/s² 煞，算法是 速度² ÷（2 × 4）。</li>
+      <li>前車的煞車距離＝速度² ÷ 16。前車最猛用 8 m/s² 煞，算法是 速度² ÷（2 × 8）。前車煞車時也會往前滑一段，這一段可以減掉。<b>前車如果停著，就不會往前滑，這一項是 0。</b></li></ol>
+      <p>為什麼我用最慢的 4、前車用最猛的 8？因為要算最壞的情況：我煞得慢、前車停得快，這樣都撞不到，就安全。</p>
+      <p class="ex">例子（時速 50 公里，不是你的題目）：50 ÷ 3.6＝13.89；反應 13.89 × 0.3 ≈ 4.2；我煞 13.89² ÷ 8 ≈ 24.1；前車煞 13.89² ÷ 16 ≈ 12.1。<br>兩台都在開：4.2＋24.1－12.1＝<b>16.2 公尺</b>；前車停著：4.2＋24.1＝<b>28.3 公尺</b>。</p>
+      <p>小提醒：中間的數字先不要四捨五入，最後再取一位小數。</p>`,
+      `<p><b>An toàn = quãng phản ứng + quãng mình phanh − quãng xe trước phanh</b></p>
+      <ol><li>Đổi tốc độ sang mét mỗi giây: km/h ÷ 3,6.</li>
+      <li>Quãng phản ứng = tốc độ × 0,3. Trong 0,3 giây phản ứng, xe vẫn chạy với tốc độ cũ.</li>
+      <li>Quãng mình phanh = tốc độ² ÷ 8. Mình phanh ít nhất 4 m/s², cách tính là tốc độ² ÷ (2 × 4).</li>
+      <li>Quãng xe trước phanh = tốc độ² ÷ 16. Xe trước phanh mạnh nhất 8 m/s², cách tính là tốc độ² ÷ (2 × 8). Khi phanh, xe trước vẫn trượt thêm một đoạn, nên được trừ đi. <b>Nếu xe trước đứng yên thì không trượt, mục này bằng 0.</b></li></ol>
+      <p>Vì sao mình dùng 4 (chậm nhất), xe trước dùng 8 (mạnh nhất)? Vì phải tính trường hợp xấu nhất: mình phanh chậm, xe trước dừng nhanh mà vẫn không đâm thì là an toàn.</p>
+      <p class="ex">Ví dụ (50 km/h, không phải đề của bạn): 50 ÷ 3,6 = 13,89; phản ứng 13,89 × 0,3 ≈ 4,2; mình phanh 13,89² ÷ 8 ≈ 24,1; xe trước phanh 13,89² ÷ 16 ≈ 12,1.<br>Cả hai đang chạy: 4,2 + 24,1 − 12,1 = <b>16,2 m</b>; xe trước đứng yên: 4,2 + 24,1 = <b>28,3 m</b>.</p>
+      <p>Lưu ý: đừng làm tròn các số ở giữa, cuối cùng mới lấy một chữ số thập phân.</p>`) + `</details>`;
   // 目前任務卡
   let body;
   if (i === 5) body = sidOk
     ? `<p>${L(`你開時速 <b>${q.v} 公里</b>，前車${q.stopped ? "<b>停在路上</b>" : `也開 <b>${q.v} 公里</b>`}。反應 0.3 秒、反應時間內不加速、你至少用 4 m/s² 煞、前車最猛 8 m/s² 煞。安全距離是幾公尺？（取一位小數）`,
               `Bạn chạy <b>${q.v} km/h</b>, xe trước ${q.stopped ? "<b>đang đứng yên</b>" : `cũng chạy <b>${q.v} km/h</b>`}. Phản ứng 0,3 s, không tăng tốc lúc phản ứng, bạn phanh ít nhất 4 m/s², xe trước phanh mạnh nhất 8 m/s². Khoảng cách an toàn là bao nhiêu mét? (một chữ số thập phân)`)}</p>
-       <div class="rssin"><input type="text" id="t5in" inputmode="decimal" value="${esc(T.t5raw || "")}"${T.t5 ? " readonly" : ""}><span>m</span><button class="main" id="t5btn">${L("檢查", "Kiểm tra")}</button></div>
-       ${T.t5 ? `<div class="got">✓ ${gotText(5)}</div>` : (T.t5code && T.t5code !== "ok" ? `<div class="hint">${rssHint[T.t5code] || rssHint.gen}</div>` : "")}`
+       ${T.t5 ? "" : tip}<div class="rssin"><input type="text" id="t5in" inputmode="decimal" value="${esc(T.t5raw || "")}"${T.t5 ? " readonly" : ""}><span>m</span><button class="main" id="t5btn">${L("檢查", "Kiểm tra")}</button></div>
+       ${T.t5 ? `<div class="got">✓ ${gotText(5)}</div>` : (T.t5code && T.t5code !== "ok" ? `<div class="hint">${rssHint[T.t5code] || rssHint.gen}${T.t5code === "nan" ? "" : L(" 不會算可以點開上面的「提示」。", " Chưa biết tính thì bấm mở «Gợi ý» ở trên.")}</div>` : "")}`
     : `<p class="note">${L("先在最上面填學號，速度才會出來（每個人不一樣）。", "Điền MSSV ở trên cùng trước, tốc độ mới hiện ra (mỗi người khác nhau).")}</p>`;
   else body = `<p>${instr(i)}</p><div class="preset">${L("已經幫你設好：", "Đã đặt sẵn: ") + ({ 1: L("停車場、A*、遠一點＝0", "Bãi đỗ xe, A*, tránh xa = 0"), 2: L("停車場、遠一點＝0", "Bãi đỗ xe, tránh xa = 0"),
       3: L("停車場、A*", "Bãi đỗ xe, A*"), 4: L("停車場、A*、遠一點＝0", "Bãi đỗ xe, A*, tránh xa = 0") })[i]}</div>${isDone(i) ? `<div class="got">✓ ${gotText(i)}</div>` : ""}`;
@@ -536,6 +559,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "btnZh") { LANG = "zh"; store.set("w12lang", LANG); render(); }
   else if (b.id === "btnVi") { LANG = "vi"; store.set("w12lang", LANG); render(); }
 });
+document.addEventListener("toggle", (e) => { if (e.target.id === "t5tip") t5tipOpen = e.target.open; }, true);
 document.addEventListener("change", (e) => { if (e.target.id === "t3c") { T.t3c = e.target.value; save(); finished(3); } });
 $("pen").addEventListener("input", () => { stopAnim(); shown = null; RUN = null; render(); });
 $("sid").addEventListener("input", () => { load(); save(); render(); });
