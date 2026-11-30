@@ -139,7 +139,7 @@
 const W = 18, H = 11;
 /* 規則跟第 2 節的動畫一樣：8 個方向，直走一格 1、斜走一格 1.4；不准斜著穿過兩個障礙物的角；
    h＝不管障礙物的「八方向距離」（不會高估，所以 A* 找到的一定最短）。
-   「離障礙物遠一點」：走進「緊貼障礙物」的格子（周圍 8 格有障礙）多付 pen 的成本。 */
+   「離障礙物遠一點」：走進「貼著障礙物」的格子（周圍 8 格、連斜角有障礙）多扣 pen 分＝成本多加 pen；畫面上的「路長」不含扣分。 */
 const PRESETS = {
   parking: ["....##.##.##.##...",
             "....##.##.##.##.G.",
@@ -516,7 +516,7 @@ function render() {
     .map(([k, zh, vi]) => `<button data-algo="${k}" class="${algo === k ? "on" : ""}">${L(zh, vi)}</button>`).join("");
   $("legend").innerHTML = `<span><i style="background:#8A97A8"></i>${L("障礙物", "vật cản")}</span><span><i style="background:#17786F"></i>${L("看過的格子", "ô đã xem")}</span><span><i style="background:#24606E;box-shadow:inset 0 0 0 2px #00A896"></i>${L("排隊中（還沒看）", "đang chờ")}</span><span><i style="background:#33496A;box-shadow:inset 0 0 0 2px #FFFFFF,0 0 0 1.5px #33496A"></i>${L("下一個要看", "xem tiếp")}</span><span><i style="background:#FFB020"></i>${L("找到的路", "đường tìm được")}</span>`;
   $("penLab").textContent = L(`離障礙物遠一點：${$("pen").value}`, `Tránh xa vật cản: ${$("pen").value}`);
-  $("penNote").textContent = L("走進緊貼障礙物的格子，每格多算這麼多。", "Đi vào ô sát vật cản thì mỗi ô cộng thêm từng này.");
+  $("penNote").textContent = L("走進貼著障礙物的格子，每格多扣這麼多分（旁邊 8 格、連斜角，有障礙物就算）。", "Đi vào ô sát vật cản thì mỗi ô bị trừ thêm từng này điểm (8 ô xung quanh, kể cả ô chéo, có vật cản là tính).");
   setStepLabel(); $("btnRun").textContent = L("直接找", "Tìm ngay");
   renderRes(); renderTasks(); draw();
 }
