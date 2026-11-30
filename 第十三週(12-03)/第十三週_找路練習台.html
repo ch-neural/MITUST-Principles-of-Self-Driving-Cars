@@ -46,6 +46,11 @@
   .msg.bad{color:var(--red)}
   .formula{background:#FFF8E6;border:1px solid #F3D98B;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13.5px;color:#5A4300}
   .formula b{color:var(--navy)}
+  details.formula{padding:7px 12px}
+  details.formula summary{cursor:pointer;font-weight:700;color:var(--navy);font-size:13.5px}
+  details.formula[open] summary{margin-bottom:5px}
+  .cur .preset{font-size:12px;color:var(--mute);margin-top:2px}
+  #btnFree{width:100%;margin-top:8px}
   .task{border-top:1px solid var(--line);padding:10px 0 4px}
   .task:first-of-type{border-top:none;padding-top:0}
   .task h3{font-size:14px;margin:0 0 4px;color:var(--navy)}
@@ -100,28 +105,29 @@
        data-vi="Làm xong 5 nhiệm vụ, màn hình hoàn thành hiện ở trên cùng, chụp lại gửi LINE. Kết quả chỉ lưu trên điện thoại của bạn."></p>
   </div>
 
-  <div class="formula" id="fx"></div>
+  <details class="formula" id="fx"><summary id="fxSum"></summary><div id="fxBody"></div></details>
 
   <div class="panel">
     <div class="cur" id="cur"></div>
-    <h2 data-zh="地圖" data-vi="Bản đồ"></h2>
+    <div id="mapArea">
     <div class="row" id="presets"></div>
     <div class="seg" id="tools"></div>
     <canvas id="cv"></canvas>
     <div class="legend" id="legend"></div>
-    <label data-zh="找路的方法" data-vi="Cách tìm đường"></label>
-    <div class="seg" id="algos"></div>
-    <label id="penLab"></label>
-    <input type="range" id="pen" min="0" max="3" step="1" value="0" style="width:100%">
+    <div id="algoBox"><label data-zh="找路的方法" data-vi="Cách tìm đường"></label>
+      <div class="seg" id="algos"></div></div>
+    <div id="penBox"><label id="penLab"></label>
+      <input type="range" id="pen" min="0" max="3" step="1" value="0" style="width:100%">
+      <p class="note" id="penNote" style="margin:0"></p></div>
     <div class="row">
       <button class="go" id="btnStep"></button>
       <button class="main" id="btnRun"></button>
-      <button id="btnClear"></button>
     </div>
     <div class="res" id="res"></div>
     <div class="msg" id="msg"></div>
     <button class="rec" id="btnGrab"></button>
     <div id="tfb"></div>
+    </div>
   </div>
 
   <div class="panel" id="tasks"></div>
@@ -270,7 +276,7 @@ function save() { store.set(key(), JSON.stringify(T)); store.set("w13plan:name",
 function load() {
   Object.assign(T, { t1: null, t2: null, t3: null, t3c: "", t4: null, t5: null, t5raw: "", t5code: "", done: null });
   const j = store.get(key()); if (j) { try { Object.assign(T, JSON.parse(j)); } catch (e) {} }
-  curTask = firstUndone(); flash = 0;
+  const n = firstUndone(); flash = 0; free = false; if (n !== curTask) enterTask(n);
 }
 
 /* ── 畫地圖 ── */
@@ -284,6 +290,7 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
 }
 function draw() {
+  $("legend").style.display = stepping() ? "" : "none";   // 圖例只在一步一步找的時候出現
   const seen = shown ? new Set(shown.order.slice(0, shown.n).map((p) => K(...p))) : new Set();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const k = K(x, y);
@@ -374,10 +381,10 @@ const nextUndone = (i) => [1, 2, 3, 4, 5].map((d) => ((i - 1 + d) % 5) + 1).find
 const TITLE = { 1: ["A* 找路", "A* tìm đường"], 2: ["不猜方向", "Không đoán hướng"], 3: ["離障礙物遠一點", "Tránh xa vật cản"], 4: ["把路堵住", "Chặn hết đường"], 5: ["安全距離", "Khoảng cách an toàn"] };
 const title = (i) => L(...TITLE[i]);
 function instr(i) {
-  return ({ 1: () => L("地圖選「停車場」，方法選「A*」，「離障礙物遠一點」＝0，找到路以後按「記下來」。", "Chọn bản đồ «Bãi đỗ xe», cách «A*», «tránh xa vật cản» = 0; tìm thấy đường rồi bấm «Ghi lại»."),
-    2: () => L("同一張地圖，方法改成「不猜方向」，再找一次、記下來。看了幾格？路有沒有變長？", "Cùng bản đồ, đổi sang «không đoán hướng», tìm lại và ghi lại. Xem bao nhiêu ô? Đường có dài hơn không?"),
-    3: () => L("回到 A*，把「離障礙物遠一點」拉到 2，再找一次、記下來，然後回答：路有什麼變化？", "Quay lại A*, kéo «tránh xa vật cản» lên 2, tìm lại, ghi lại, rồi trả lời: đường thay đổi thế nào?"),
-    4: () => L("用「放障礙」把終點整個包起來（哪一張地圖都可以），再找一次。找不到路的時候，按「記下來」。真的車遇到這種情況該怎麼辦？", "Dùng «đặt vật cản» bao kín đích (bản đồ nào cũng được), rồi tìm lại. Khi không tìm được đường, bấm «Ghi lại». Xe thật gặp chuyện này thì làm gì?"),
+  return ({ 1: () => L("按「直接找」，或按「一步一步找」慢慢看。找到路以後，按下面的「記下來」。", "Bấm «Tìm ngay», hoặc «Tìm từng bước» để xem chậm. Tìm thấy đường rồi bấm «Ghi lại» ở dưới."),
+    2: () => L("把方法換成「不猜方向」，再找一次、記下來。看了幾格？路有沒有變長？", "Đổi cách sang «Không đoán hướng», tìm lại và ghi lại. Xem bao nhiêu ô? Đường có dài hơn không?"),
+    3: () => L("把「離障礙物遠一點」拉到 2，再找一次、記下來，然後回答：路有什麼變化？", "Kéo «tránh xa vật cản» lên 2, tìm lại, ghi lại, rồi trả lời: đường thay đổi thế nào?"),
+    4: () => L("用「放障礙」把終點 G 的四周圍起來，再找一次。找不到路的時候，按「記下來」。想一想：真的車遇到這種情況，該怎麼辦？", "Dùng «Đặt vật cản» bao kín xung quanh đích G, rồi tìm lại. Khi không tìm được đường, bấm «Ghi lại». Nghĩ xem: xe thật gặp chuyện này thì làm gì?"),
     5: () => L("不用地圖，用計算的。", "Không dùng bản đồ, tính toán.") })[i]();
 }
 function gotText(i) {
@@ -388,14 +395,24 @@ function gotText(i) {
   if (i === 5 && T.t5) return `${fmt(T.t5.d)} m`;
   return "";
 }
-function goTask(i, scroll) { curTask = i; flash = 0; renderTasks(); if (scroll) $("cur").scrollIntoView({ behavior: "smooth", block: "start" }); }
+/* 11/30 改法一：每一題只出現那一題要用的東西；進到一題，就先把其他設定擺好（停車場、A*、遠一點 0、沒改過）。
+   free＝自由練習：全部地圖和工具都打開，不記分。 */
+let free = false;
+function applyBase() { presetName = "parking"; MAP = parse(PRESETS.parking); edited = false; algo = "astar"; $("pen").value = 0; tool = "wall"; stopAnim(); shown = null; RUN = null; }
+function enterTask(i) { curTask = i; if (!free) applyBase(); }
+function applyVis() {
+  const t = curTask, on = (el, v) => { $(el).style.display = v ? "" : "none"; };
+  on("presets", free); on("tools", free || t === 4); on("algoBox", free || t === 2); on("penBox", free || t === 3);
+  on("mapArea", free || t !== 5); on("btnGrab", !free && t !== 5); on("tfb", !free);
+}
+function goTask(i, scroll) { free = false; flash = 0; enterTask(i); render(); if (scroll) $("cur").scrollIntoView({ behavior: "smooth", block: "start" }); }
 function grab(k) {
   const r = RUN, bad = (zh, vi) => { T[k + "msg"] = L(zh, vi); flash = 0; renderTasks(); };
   T[k + "msg"] = "";
   if (!r) return bad("先按「直接找」或「一步一步找」。", "Bấm «Tìm ngay» hoặc «Tìm từng bước» trước.");
   if (k === "t4") { if (r.found) return bad("這一次有找到路。請多放幾個障礙物，把終點整個包起來，再找一次。", "Lần này vẫn có đường. Đặt thêm vật cản bao kín đích rồi tìm lại."); T.t4 = { looked: r.looked }; }
   else {
-    if (r.preset !== "parking" || r.edited) return bad("要用「停車場」地圖，而且不要改過（改過就再按一次「停車場」）。", "Phải dùng bản đồ «Bãi đỗ xe», không sửa (sửa rồi thì bấm lại «Bãi đỗ xe»).");
+    if (r.preset !== "parking" || r.edited) return bad("要用沒改過的「停車場」地圖：按 ◀ 或 ▶ 換一題再回來，地圖就會恢復。", "Phải dùng bản đồ «Bãi đỗ xe» chưa sửa: bấm ◀ hoặc ▶ sang nhiệm vụ khác rồi quay lại, bản đồ sẽ trở lại như cũ.");
     const wantAlgo = k === "t2" ? "dijkstra" : "astar", wantPen = k === "t3" ? 2 : 0;
     if (r.algo !== wantAlgo) return bad(`方法要選「${wantAlgo === "astar" ? "A*" : "不猜方向"}」。`, `Phải chọn cách «${wantAlgo === "astar" ? "A*" : "không đoán hướng"}».`);
     if (r.pen !== wantPen) return bad(`「離障礙物遠一點」要設成 ${wantPen}。`, `«Tránh xa vật cản» phải đặt là ${wantPen}.`);
@@ -405,8 +422,11 @@ function grab(k) {
 }
 /* 一題做完：第 3 題要等選擇題答對才算；做完就換到下一題沒做的，並在「記下來」下面留這一題的結果 */
 function finished(i) {
-  if (isDone(i)) { flash = i; curTask = nextUndone(i); } else flash = 0;
-  renderTasks();
+  if (!isDone(i)) { flash = 0; renderTasks(); return; }
+  flash = i; const n = nextUndone(i);
+  if (n !== i) enterTask(n);
+  render();
+  if (n === 5 && n !== i) $("cur").scrollIntoView({ behavior: "smooth", block: "start" });   // 第 5 題沒有地圖，畫面會變短：捲回任務卡
 }
 function rssCheck() {
   const raw = $("t5in").value; T.t5raw = raw; const q = rssQ($("sid").value); const j = judgeRss(q, raw);
@@ -431,8 +451,11 @@ function renderTasks() {
        <div class="rssin"><input type="text" id="t5in" inputmode="decimal" value="${esc(T.t5raw || "")}"${T.t5 ? " readonly" : ""}><span>m</span><button class="main" id="t5btn">${L("檢查", "Kiểm tra")}</button></div>
        ${T.t5 ? `<div class="got">✓ ${gotText(5)}</div>` : (T.t5code && T.t5code !== "ok" ? `<div class="hint">${rssHint[T.t5code] || rssHint.gen}</div>` : "")}`
     : `<p class="note">${L("先在最上面填學號，速度才會出來（每個人不一樣）。", "Điền MSSV ở trên cùng trước, tốc độ mới hiện ra (mỗi người khác nhau).")}</p>`;
-  else body = `<p>${instr(i)}</p>${isDone(i) ? `<div class="got">✓ ${gotText(i)}</div>` : ""}`;
-  $("cur").innerHTML = `<div class="hd"><button id="curPrev" aria-label="prev">◀</button><b>${L("任務", "Nhiệm vụ")} ${i}/5 · ${title(i)}${isDone(i) ? ' <span style="color:var(--ok)">✓</span>' : ""}</b><button id="curNext" aria-label="next">▶</button></div>${body}`;
+  else body = `<p>${instr(i)}</p><div class="preset">${L("已經幫你設好：", "Đã đặt sẵn: ") + ({ 1: L("停車場、A*、遠一點＝0", "Bãi đỗ xe, A*, tránh xa = 0"), 2: L("停車場、遠一點＝0", "Bãi đỗ xe, tránh xa = 0"),
+      3: L("停車場、A*", "Bãi đỗ xe, A*"), 4: L("停車場、A*、遠一點＝0", "Bãi đỗ xe, A*, tránh xa = 0") })[i]}</div>${isDone(i) ? `<div class="got">✓ ${gotText(i)}</div>` : ""}`;
+  if (i === 5 && flash && flash !== 5) body = `<div class="got">✓ ${L(`任務 ${flash} 完成：`, `Xong nhiệm vụ ${flash}: `)}${gotText(flash)}</div>` + body;
+  if (free) $("cur").innerHTML = `<div class="hd"><b>${L("自由練習", "Luyện tự do")}</b></div><p>${L("全部的地圖和工具都打開了，可以隨便試，不會記分。要回去做任務，按最下面的「回到任務」。", "Mở hết bản đồ và công cụ, thử thoải mái, không tính điểm. Muốn quay lại nhiệm vụ, bấm «Quay lại nhiệm vụ» ở cuối trang.")}</p>`;
+  else $("cur").innerHTML = `<div class="hd"><button id="curPrev" aria-label="prev">◀</button><b>${L("任務", "Nhiệm vụ")} ${i}/5 · ${title(i)}${isDone(i) ? ' <span style="color:var(--ok)">✓</span>' : ""}</b><button id="curNext" aria-label="next">▶</button></div>${body}`;
   // 「記下來」與它下面的回饋（第 5 題不用地圖，按鈕藏起來）
   const g = $("btnGrab"); g.style.display = i === 5 ? "none" : ""; g.textContent = L(`記下來（任務 ${i}）`, `Ghi lại (nhiệm vụ ${i})`);
   let fb = "";
@@ -450,9 +473,10 @@ function renderTasks() {
   $("tfb").innerHTML = fb;
   // 進度表：點一列就跳到那一題
   $("tasks").innerHTML = `<h2>${L("五個任務的進度", "Tiến độ 5 nhiệm vụ")}</h2><p class="note">${L("點一列，就換到那一題。", "Chạm vào một dòng để chuyển sang nhiệm vụ đó.")}</p>`
-    + [1, 2, 3, 4, 5].map((j) => `<button class="prow${j === i ? " now" : ""}" data-goto="${j}"><span class="pt">${j}. ${title(j)}</span>`
-      + `<span class="pv${isDone(j) ? " ok" : ""}">${isDone(j) ? "✓ " + gotText(j) : (j === 3 && T.t3 ? L("還要回答選擇題", "còn câu hỏi chọn") : L("還沒做", "chưa làm"))}</span></button>`).join("");
-  renderDone();
+    + [1, 2, 3, 4, 5].map((j) => `<button class="prow${j === i && !free ? " now" : ""}" data-goto="${j}"><span class="pt">${j}. ${title(j)}</span>`
+      + `<span class="pv${isDone(j) ? " ok" : ""}">${isDone(j) ? "✓ " + gotText(j) : (j === 3 && T.t3 ? L("還要回答選擇題", "còn câu hỏi chọn") : L("還沒做", "chưa làm"))}</span></button>`).join("")
+    + `<button id="btnFree">${free ? L("回到任務", "Quay lại nhiệm vụ") : L("自由練習：打開全部的地圖和工具", "Luyện tự do: mở hết bản đồ và công cụ")}</button>`;
+  applyVis(); renderDone();
 }
 function renderDone() {
   const box = $("done");
@@ -481,17 +505,19 @@ function render() {
   $("btnZh").classList.toggle("on", LANG === "zh"); $("btnVi").classList.toggle("on", LANG === "vi");
   document.querySelectorAll("[data-zh]").forEach((el) => { el.textContent = el.dataset[LANG]; });
   $("sid").placeholder = L("例如 A022", "ví dụ A022"); $("name").placeholder = L("姓名", "Họ tên");
-  $("fx").innerHTML = L("<b>A*</b> 每次挑 <b>f ＝ g ＋ h</b> 最小的格子來看：g＝從起點已經走了多遠，h＝不管障礙物、直接到終點還要多遠。直走一格 1、斜走一格 1.4。「不猜方向」就是不用 h。",
+  $("fxSum").textContent = L("？ A* 怎麼算（點開看）", "? A* tính thế nào (bấm để xem)");
+  $("fxBody").innerHTML = L("<b>A*</b> 每次挑 <b>f ＝ g ＋ h</b> 最小的格子來看：g＝從起點已經走了多遠，h＝不管障礙物、直接到終點還要多遠。直走一格 1、斜走一格 1.4。「不猜方向」就是不用 h。",
                         "<b>A*</b> mỗi lần chọn ô có <b>f = g + h</b> nhỏ nhất: g = đã đi bao xa từ xuất phát, h = bỏ qua vật cản, tới đích còn bao xa. Đi thẳng 1 ô = 1, đi chéo = 1,4. «Không đoán hướng» là không dùng h.");
   $("presets").innerHTML = [["parking", "停車場", "Bãi đỗ xe"], ["alley", "河內窄巷", "Hẻm Hà Nội"], ["empty", "空地", "Bãi trống"]]
     .map(([k, zh, vi]) => `<button data-preset="${k}" class="${presetName === k && !edited ? "on" : ""}">${L(zh, vi)}</button>`).join("");
-  $("tools").innerHTML = [["wall", "放障礙", "Đặt vật cản"], ["erase", "擦掉", "Xóa"], ["start", "移起點 S", "Dời S"], ["goal", "移終點 G", "Dời G"]]
+  $("tools").innerHTML = [["wall", "放障礙", "Đặt vật cản"], ["erase", "擦掉", "Xóa"], ["start", "移起點 S", "Dời S"], ["goal", "移終點 G", "Dời G"]].slice(0, free ? 4 : 2)
     .map(([k, zh, vi]) => `<button data-tool="${k}" class="${tool === k ? "on" : ""}">${L(zh, vi)}</button>`).join("");
   $("algos").innerHTML = [["astar", "A*", "A*"], ["dijkstra", "不猜方向", "Không đoán hướng"]]
     .map(([k, zh, vi]) => `<button data-algo="${k}" class="${algo === k ? "on" : ""}">${L(zh, vi)}</button>`).join("");
   $("legend").innerHTML = `<span><i style="background:#8A97A8"></i>${L("障礙物", "vật cản")}</span><span><i style="background:#17786F"></i>${L("看過的格子", "ô đã xem")}</span><span><i style="background:#24606E;box-shadow:inset 0 0 0 2px #00A896"></i>${L("排隊中（還沒看）", "đang chờ")}</span><span><i style="background:#33496A;box-shadow:inset 0 0 0 2px #FFFFFF,0 0 0 1.5px #33496A"></i>${L("下一個要看", "xem tiếp")}</span><span><i style="background:#FFB020"></i>${L("找到的路", "đường tìm được")}</span>`;
-  $("penLab").textContent = L(`離障礙物遠一點：${$("pen").value}（走進緊貼障礙物的格子，每格多算這麼多）`, `Tránh xa vật cản: ${$("pen").value} (đi vào ô sát vật cản thì cộng thêm từng này)`);
-  setStepLabel(); $("btnRun").textContent = L("直接找", "Tìm ngay"); $("btnClear").textContent = L("清掉結果", "Xóa kết quả");
+  $("penLab").textContent = L(`離障礙物遠一點：${$("pen").value}`, `Tránh xa vật cản: ${$("pen").value}`);
+  $("penNote").textContent = L("走進緊貼障礙物的格子，每格多算這麼多。", "Đi vào ô sát vật cản thì mỗi ô cộng thêm từng này.");
+  setStepLabel(); $("btnRun").textContent = L("直接找", "Tìm ngay");
   renderRes(); renderTasks(); draw();
 }
 document.addEventListener("click", (e) => {
@@ -505,14 +531,14 @@ document.addEventListener("click", (e) => {
   else if (b.id === "curNext") goTask(curTask === 5 ? 1 : curTask + 1);
   else if (b.id === "btnStep") run(true);
   else if (b.id === "btnRun") run(false);
-  else if (b.id === "btnClear") { stopAnim(); shown = null; RUN = null; draw(); renderRes(); setStepLabel(); }
+  else if (b.id === "btnFree") { free = !free; flash = 0; if (!free) enterTask(curTask); render(); }
   else if (b.id === "t5btn") rssCheck();
   else if (b.id === "btnZh") { LANG = "zh"; store.set("w12lang", LANG); render(); }
   else if (b.id === "btnVi") { LANG = "vi"; store.set("w12lang", LANG); render(); }
 });
 document.addEventListener("change", (e) => { if (e.target.id === "t3c") { T.t3c = e.target.value; save(); finished(3); } });
 $("pen").addEventListener("input", () => { stopAnim(); shown = null; RUN = null; render(); });
-$("sid").addEventListener("input", () => { load(); save(); renderTasks(); });
+$("sid").addEventListener("input", () => { load(); save(); render(); });
 $("name").addEventListener("input", () => { save(); renderDone(); });
 window.addEventListener("resize", resize);
 $("name").value = store.get("w13plan:name") || ""; $("sid").value = store.get("w13plan:sid") || "";
