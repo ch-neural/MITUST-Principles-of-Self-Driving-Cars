@@ -52,10 +52,25 @@
   .task .st{font-weight:700;margin-left:6px}
   .task .st.ok{color:var(--ok)}
   .task p{margin:2px 0 6px;font-size:13.5px}
-  .task .got{font-size:12.5px;color:var(--ok);margin-top:4px}
-  .task .hint{font-size:12.5px;color:#7A1F1A;background:#FDECEA;border-radius:8px;padding:6px 9px;margin-top:5px}
   .rssin{display:flex;gap:8px;align-items:center}
   .rssin input{flex:1}
+  /* 11/30 手機操作：目前任務卡（地圖區最上面）、「記下來」搬到結果下面、最下面改進度表 */
+  button,select,input{touch-action:manipulation}   /* 連按「下一步」不會被當成雙擊放大 */
+  .cur{background:#EAF6F4;border:1px solid #BFE5DF;border-radius:10px;padding:8px 10px;margin-bottom:10px}
+  .cur .hd{display:flex;align-items:center;gap:6px}
+  .cur .hd b{flex:1;color:var(--navy);font-size:14.5px;line-height:1.3}
+  .cur .hd button{padding:5px 13px;font-size:15px;line-height:1}
+  .cur p{margin:4px 0 2px;font-size:13.5px}
+  .got{font-size:12.5px;color:var(--ok);margin-top:4px}
+  .hint{font-size:12.5px;color:#7A1F1A;background:#FDECEA;border-radius:8px;padding:6px 9px;margin-top:5px}
+  button.rec{width:100%;margin-top:8px;background:#FFF3D6;border-color:var(--amber);color:#5A4300;font-weight:700;font-size:14.5px;padding:10px}
+  #tfb .next{font-size:12.5px;color:var(--navy);background:var(--card);border-radius:8px;padding:6px 9px;margin-top:5px}
+  .prow{display:flex;width:100%;gap:8px;align-items:baseline;text-align:left;margin:5px 0;padding:8px 10px}
+  .prow .pt{flex:0 0 auto;font-weight:700;color:var(--navy)}
+  .prow .pv{flex:1;text-align:right;font-size:12.5px;color:var(--mute)}
+  .prow .pv.ok{color:var(--ok)}
+  .prow.now{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+  @media (max-width:520px){#app{padding:8px 8px 40px}.panel{padding:10px 8px}}   /* 手機上地圖兩側留白縮小，格子大一點 */
   #done{display:none;background:#fff;border:3px solid var(--ok);border-radius:12px;padding:14px 15px;margin-bottom:10px}
   #done .big{font-size:22px;font-weight:800;color:var(--ok);line-height:1.25}
   #done .who{font-size:17px;font-weight:700;margin-top:6px}
@@ -88,6 +103,7 @@
   <div class="formula" id="fx"></div>
 
   <div class="panel">
+    <div class="cur" id="cur"></div>
     <h2 data-zh="地圖" data-vi="Bản đồ"></h2>
     <div class="row" id="presets"></div>
     <div class="seg" id="tools"></div>
@@ -104,6 +120,8 @@
     </div>
     <div class="res" id="res"></div>
     <div class="msg" id="msg"></div>
+    <button class="rec" id="btnGrab"></button>
+    <div id="tfb"></div>
   </div>
 
   <div class="panel" id="tasks"></div>
@@ -252,13 +270,15 @@ function save() { store.set(key(), JSON.stringify(T)); store.set("w13plan:name",
 function load() {
   Object.assign(T, { t1: null, t2: null, t3: null, t3c: "", t4: null, t5: null, t5raw: "", t5code: "", done: null });
   const j = store.get(key()); if (j) { try { Object.assign(T, JSON.parse(j)); } catch (e) {} }
+  curTask = firstUndone(); flash = 0;
 }
 
 /* ── 畫地圖 ── */
 const cv = $("cv"), ctx = cv.getContext("2d");
 let cell = 30;
 function resize() {
-  const w = cv.parentElement.clientWidth - 26; cell = Math.floor(Math.min(36, w / W));
+  const ps = getComputedStyle(cv.parentElement), w = cv.parentElement.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+  cell = Math.floor(Math.min(36, w / W));
   const dpr = window.devicePixelRatio || 1;
   cv.width = W * cell * dpr; cv.height = H * cell * dpr; cv.style.width = W * cell + "px"; cv.style.height = H * cell + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
@@ -346,8 +366,31 @@ function renderRes(running) {
 }
 
 /* ── 任務 ── */
+/* 11/30 手機操作：一次只顯示「目前任務」（地圖區最上面），「記下來」在結果下面；做完一題自動換下一題；最下面是進度表。 */
+let curTask = 1, flash = 0;   // flash＝剛做完的任務編號（在「記下來」下面顯示它的結果和下一題）
+const isDone = (i) => i === 3 ? !!(T.t3 && T.t3c === "longer") : !!T["t" + i];
+const firstUndone = () => [1, 2, 3, 4, 5].find((i) => !isDone(i)) || 5;
+const nextUndone = (i) => [1, 2, 3, 4, 5].map((d) => ((i - 1 + d) % 5) + 1).find((j) => !isDone(j)) || i;
+const TITLE = { 1: ["A* 找路", "A* tìm đường"], 2: ["不猜方向", "Không đoán hướng"], 3: ["離障礙物遠一點", "Tránh xa vật cản"], 4: ["把路堵住", "Chặn hết đường"], 5: ["安全距離", "Khoảng cách an toàn"] };
+const title = (i) => L(...TITLE[i]);
+function instr(i) {
+  return ({ 1: () => L("地圖選「停車場」，方法選「A*」，「離障礙物遠一點」＝0，找到路以後按「記下來」。", "Chọn bản đồ «Bãi đỗ xe», cách «A*», «tránh xa vật cản» = 0; tìm thấy đường rồi bấm «Ghi lại»."),
+    2: () => L("同一張地圖，方法改成「不猜方向」，再找一次、記下來。看了幾格？路有沒有變長？", "Cùng bản đồ, đổi sang «không đoán hướng», tìm lại và ghi lại. Xem bao nhiêu ô? Đường có dài hơn không?"),
+    3: () => L("回到 A*，把「離障礙物遠一點」拉到 2，再找一次、記下來，然後回答：路有什麼變化？", "Quay lại A*, kéo «tránh xa vật cản» lên 2, tìm lại, ghi lại, rồi trả lời: đường thay đổi thế nào?"),
+    4: () => L("用「放障礙」把終點整個包起來（哪一張地圖都可以），再找一次。找不到路的時候，按「記下來」。真的車遇到這種情況該怎麼辦？", "Dùng «đặt vật cản» bao kín đích (bản đồ nào cũng được), rồi tìm lại. Khi không tìm được đường, bấm «Ghi lại». Xe thật gặp chuyện này thì làm gì?"),
+    5: () => L("不用地圖，用計算的。", "Không dùng bản đồ, tính toán.") })[i]();
+}
+function gotText(i) {
+  if (i === 1 && T.t1) return L(`看了 ${T.t1.looked} 格，路長 ${fmt(T.t1.len)}，貼著障礙物走 ${T.t1.hug} 格`, `Xem ${T.t1.looked} ô, đường dài ${fmt(T.t1.len)}, đi sát vật cản ${T.t1.hug} ô`);
+  if (i === 2 && T.t2) return L(`看了 ${T.t2.looked} 格，路長 ${fmt(T.t2.len)}`, `Xem ${T.t2.looked} ô, đường dài ${fmt(T.t2.len)}`);
+  if (i === 3 && T.t3) return L(`路長 ${fmt(T.t3.len)}，貼著障礙物走 ${T.t3.hug} 格`, `Đường dài ${fmt(T.t3.len)}, đi sát vật cản ${T.t3.hug} ô`);
+  if (i === 4 && T.t4) return L(`找不到路（看了 ${T.t4.looked} 格就確定沒有路）`, `Không có đường (xem ${T.t4.looked} ô là biết)`);
+  if (i === 5 && T.t5) return `${fmt(T.t5.d)} m`;
+  return "";
+}
+function goTask(i, scroll) { curTask = i; flash = 0; renderTasks(); if (scroll) $("cur").scrollIntoView({ behavior: "smooth", block: "start" }); }
 function grab(k) {
-  const r = RUN, bad = (zh, vi) => { T[k + "msg"] = L(zh, vi); renderTasks(); };
+  const r = RUN, bad = (zh, vi) => { T[k + "msg"] = L(zh, vi); flash = 0; renderTasks(); };
   T[k + "msg"] = "";
   if (!r) return bad("先按「直接找」或「一步一步找」。", "Bấm «Tìm ngay» hoặc «Tìm từng bước» trước.");
   if (k === "t4") { if (r.found) return bad("這一次有找到路。請多放幾個障礙物，把終點整個包起來，再找一次。", "Lần này vẫn có đường. Đặt thêm vật cản bao kín đích rồi tìm lại."); T.t4 = { looked: r.looked }; }
@@ -358,19 +401,21 @@ function grab(k) {
     if (r.pen !== wantPen) return bad(`「離障礙物遠一點」要設成 ${wantPen}。`, `«Tránh xa vật cản» phải đặt là ${wantPen}.`);
     T[k] = { looked: r.looked, len: r.len, hug: r.hug };
   }
-  save(); renderTasks();
+  save(); finished(+k.slice(1));
+}
+/* 一題做完：第 3 題要等選擇題答對才算；做完就換到下一題沒做的，並在「記下來」下面留這一題的結果 */
+function finished(i) {
+  if (isDone(i)) { flash = i; curTask = nextUndone(i); } else flash = 0;
+  renderTasks();
 }
 function rssCheck() {
   const raw = $("t5in").value; T.t5raw = raw; const q = rssQ($("sid").value); const j = judgeRss(q, raw);
   T.t5code = j.ok ? "ok" : j.code; T.t5 = j.ok ? { v: q.v, stopped: q.stopped, d: Math.round(q.d * 10) / 10 } : null;
-  save(); renderTasks();
+  save(); if (T.t5) finished(5); else renderTasks();
 }
 function allDone() { return T.t1 && T.t2 && T.t3 && T.t3c === "longer" && T.t4 && T.t5; }
 function renderTasks() {
-  const sidOk = normSid($("sid").value).length >= 2;
-  const st = (ok) => `<span class="st ${ok ? "ok" : ""}">${ok ? "✓" : ""}</span>`;
-  const got = (k, txt) => T[k] ? `<div class="got">${txt}</div>` : (T[k + "msg"] ? `<div class="hint">${esc(T[k + "msg"])}</div>` : "");
-  const q = rssQ($("sid").value);
+  const i = curTask, sidOk = normSid($("sid").value).length >= 2, q = rssQ($("sid").value);
   const rssHint = { nan: L("看不懂這個數字，只填數字，例如 16.2。", "Không đọc được số, chỉ điền số, ví dụ 16,2."),
     kmh: L("速度要先換成公尺每秒：公里 ÷ 3.6。", "Đổi tốc độ sang m/s trước: km/h ÷ 3,6."),
     nofront: L("前車也在動：還要減掉前車的煞車距離。", "Xe trước cũng đang chạy: phải trừ quãng phanh của xe trước."),
@@ -378,37 +423,41 @@ function renderTasks() {
     noreact: L("別忘了反應的 0.3 秒，這段時間車子還在開。", "Đừng quên 0,3 s phản ứng, lúc đó xe vẫn chạy."),
     stopfront: L("前車停著，不會再往前滑：不用減前車的煞車距離。", "Xe trước đang đứng yên, không trượt thêm: không trừ quãng phanh của xe trước."),
     gen: q.stopped ? L("還不對：前車停著，只要算 反應距離＋我煞車距離。", "Chưa đúng: xe trước đứng yên, chỉ tính quãng phản ứng + mình phanh.") : L("還不對：反應距離＋我煞車距離－前車煞車距離。", "Chưa đúng: quãng phản ứng + mình phanh − xe trước phanh.") };
-  $("tasks").innerHTML = `<h2>${L("五個任務", "Năm nhiệm vụ")}</h2>
-    <div class="task"><h3>1. ${L("A* 找路", "A* tìm đường")}${st(T.t1)}</h3>
-      <p>${L("地圖選「停車場」，方法選「A*」，「離障礙物遠一點」＝0，找到路以後按「記下來」。", "Chọn bản đồ «Bãi đỗ xe», cách «A*», «tránh xa vật cản» = 0; tìm thấy đường rồi bấm «Ghi lại».")}</p>
-      <button data-grab="t1">${L("記下來", "Ghi lại")}</button>${got("t1", T.t1 ? L(`看了 ${T.t1.looked} 格，路長 ${fmt(T.t1.len)}，貼著障礙物走 ${T.t1.hug} 格`, `Xem ${T.t1.looked} ô, đường dài ${fmt(T.t1.len)}, đi sát vật cản ${T.t1.hug} ô`) : "")}</div>
-    <div class="task"><h3>2. ${L("不猜方向", "Không đoán hướng")}${st(T.t2)}</h3>
-      <p>${L("同一張地圖，方法改成「不猜方向」，再找一次、記下來。看了幾格？路有沒有變長？", "Cùng bản đồ, đổi sang «không đoán hướng», tìm lại và ghi lại. Xem bao nhiêu ô? Đường có dài hơn không?")}</p>
-      <button data-grab="t2">${L("記下來", "Ghi lại")}</button>${got("t2", T.t2 ? L(`看了 ${T.t2.looked} 格，路長 ${fmt(T.t2.len)}`, `Xem ${T.t2.looked} ô, đường dài ${fmt(T.t2.len)}`) : "")}</div>
-    <div class="task"><h3>3. ${L("離障礙物遠一點", "Tránh xa vật cản")}${st(T.t3 && T.t3c === "longer")}</h3>
-      <p>${L("回到 A*，把「離障礙物遠一點」拉到 2，再找一次、記下來，然後回答：路有什麼變化？", "Quay lại A*, kéo «tránh xa vật cản» lên 2, tìm lại, ghi lại, rồi trả lời: đường thay đổi thế nào?")}</p>
-      <button data-grab="t3">${L("記下來", "Ghi lại")}</button>${got("t3", T.t3 ? L(`路長 ${fmt(T.t3.len)}，貼著障礙物走 ${T.t3.hug} 格`, `Đường dài ${fmt(T.t3.len)}, đi sát vật cản ${T.t3.hug} ô`) : "")}
-      <select id="t3c" style="margin-top:6px"><option value="">${L("— 請選 —", "— chọn —")}</option>
+  // 目前任務卡
+  let body;
+  if (i === 5) body = sidOk
+    ? `<p>${L(`你開時速 <b>${q.v} 公里</b>，前車${q.stopped ? "<b>停在路上</b>" : `也開 <b>${q.v} 公里</b>`}。反應 0.3 秒、反應時間內不加速、你至少用 4 m/s² 煞、前車最猛 8 m/s² 煞。安全距離是幾公尺？（取一位小數）`,
+              `Bạn chạy <b>${q.v} km/h</b>, xe trước ${q.stopped ? "<b>đang đứng yên</b>" : `cũng chạy <b>${q.v} km/h</b>`}. Phản ứng 0,3 s, không tăng tốc lúc phản ứng, bạn phanh ít nhất 4 m/s², xe trước phanh mạnh nhất 8 m/s². Khoảng cách an toàn là bao nhiêu mét? (một chữ số thập phân)`)}</p>
+       <div class="rssin"><input type="text" id="t5in" inputmode="decimal" value="${esc(T.t5raw || "")}"${T.t5 ? " readonly" : ""}><span>m</span><button class="main" id="t5btn">${L("檢查", "Kiểm tra")}</button></div>
+       ${T.t5 ? `<div class="got">✓ ${gotText(5)}</div>` : (T.t5code && T.t5code !== "ok" ? `<div class="hint">${rssHint[T.t5code] || rssHint.gen}</div>` : "")}`
+    : `<p class="note">${L("先在最上面填學號，速度才會出來（每個人不一樣）。", "Điền MSSV ở trên cùng trước, tốc độ mới hiện ra (mỗi người khác nhau).")}</p>`;
+  else body = `<p>${instr(i)}</p>${isDone(i) ? `<div class="got">✓ ${gotText(i)}</div>` : ""}`;
+  $("cur").innerHTML = `<div class="hd"><button id="curPrev" aria-label="prev">◀</button><b>${L("任務", "Nhiệm vụ")} ${i}/5 · ${title(i)}${isDone(i) ? ' <span style="color:var(--ok)">✓</span>' : ""}</b><button id="curNext" aria-label="next">▶</button></div>${body}`;
+  // 「記下來」與它下面的回饋（第 5 題不用地圖，按鈕藏起來）
+  const g = $("btnGrab"); g.style.display = i === 5 ? "none" : ""; g.textContent = L(`記下來（任務 ${i}）`, `Ghi lại (nhiệm vụ ${i})`);
+  let fb = "";
+  if (flash && flash !== i) fb += `<div class="got">✓ ${L(`任務 ${flash} 完成：`, `Xong nhiệm vụ ${flash}: `)}${gotText(flash)}</div>`
+    + (isDone(i) ? "" : `<div class="next"><b>${L(`下一題：任務 ${i}`, `Tiếp theo: nhiệm vụ ${i}`)}</b>　${i === 5 ? L("在地圖上面的任務卡作答。", "Làm ở thẻ nhiệm vụ phía trên bản đồ.") : instr(i)}</div>`);
+  if (i !== 5) {
+    if (T["t" + i + "msg"]) fb += `<div class="hint">${esc(T["t" + i + "msg"])}</div>`;
+    if (i === 3 && T.t3) fb += `<div class="got">✓ ${gotText(3)}</div><label for="t3c">${L("路有什麼變化？", "Đường thay đổi thế nào?")}</label>
+      <select id="t3c"><option value="">${L("— 請選 —", "— chọn —")}</option>
         <option value="same"${T.t3c === "same" ? " selected" : ""}>${L("完全一樣", "Giống hệt")}</option>
         <option value="shorter"${T.t3c === "shorter" ? " selected" : ""}>${L("變短了", "Ngắn hơn")}</option>
         <option value="longer"${T.t3c === "longer" ? " selected" : ""}>${L("稍微變長，可是離障礙物比較遠", "Dài hơn một chút, nhưng xa vật cản hơn")}</option></select>
-      ${T.t3c && T.t3c !== "longer" ? `<div class="hint">${L("比較第 1 題和這一題的「路長」和「貼著障礙物走」。", "So sánh «đường dài» và «đi sát vật cản» ở câu 1 và câu này.")}</div>` : ""}</div>
-    <div class="task"><h3>4. ${L("把路堵住", "Chặn hết đường")}${st(T.t4)}</h3>
-      <p>${L("用「放障礙」把終點整個包起來（哪一張地圖都可以），再找一次。找不到路的時候，按「記下來」。真的車遇到這種情況該怎麼辦？", "Dùng «đặt vật cản» bao kín đích (bản đồ nào cũng được), rồi tìm lại. Khi không tìm được đường, bấm «Ghi lại». Xe thật gặp chuyện này thì làm gì?")}</p>
-      <button data-grab="t4">${L("記下來", "Ghi lại")}</button>${got("t4", T.t4 ? L(`找不到路（看了 ${T.t4.looked} 格就確定沒有路）`, `Không có đường (xem ${T.t4.looked} ô là biết)`) : "")}</div>
-    <div class="task"><h3>5. ${L("安全距離", "Khoảng cách an toàn")}${st(T.t5)}</h3>
-      ${sidOk ? `<p>${L(`你開時速 <b>${q.v} 公里</b>，前車${q.stopped ? "<b>停在路上</b>" : `也開 <b>${q.v} 公里</b>`}。反應 0.3 秒、反應時間內不加速、你至少用 4 m/s² 煞、前車最猛 8 m/s² 煞。安全距離是幾公尺？（取一位小數）`,
-                                  `Bạn chạy <b>${q.v} km/h</b>, xe trước ${q.stopped ? "<b>đang đứng yên</b>" : `cũng chạy <b>${q.v} km/h</b>`}. Phản ứng 0,3 s, không tăng tốc lúc phản ứng, bạn phanh ít nhất 4 m/s², xe trước phanh mạnh nhất 8 m/s². Khoảng cách an toàn là bao nhiêu mét? (một chữ số thập phân)`)}</p>
-        <div class="rssin"><input type="text" id="t5in" inputmode="decimal" value="${esc(T.t5raw || "")}"${T.t5 ? " readonly" : ""}><span>m</span><button class="main" id="t5btn">${L("檢查", "Kiểm tra")}</button></div>
-        ${T.t5 ? `<div class="got">✓ ${fmt(T.t5.d)} m</div>` : (T.t5code && T.t5code !== "ok" ? `<div class="hint">${rssHint[T.t5code] || rssHint.gen}</div>` : "")}`
-             : `<p class="note">${L("先在上面填學號，速度才會出來（每個人不一樣）。", "Điền MSSV ở trên trước, tốc độ mới hiện ra (mỗi người khác nhau).")}</p>`}
-    </div>`;
+      ${T.t3c && T.t3c !== "longer" ? `<div class="hint">${L("比較第 1 題和這一題的「路長」和「貼著障礙物走」。", "So sánh «đường dài» và «đi sát vật cản» ở câu 1 và câu này.")}</div>` : ""}`;
+  }
+  $("tfb").innerHTML = fb;
+  // 進度表：點一列就跳到那一題
+  $("tasks").innerHTML = `<h2>${L("五個任務的進度", "Tiến độ 5 nhiệm vụ")}</h2><p class="note">${L("點一列，就換到那一題。", "Chạm vào một dòng để chuyển sang nhiệm vụ đó.")}</p>`
+    + [1, 2, 3, 4, 5].map((j) => `<button class="prow${j === i ? " now" : ""}" data-goto="${j}"><span class="pt">${j}. ${title(j)}</span>`
+      + `<span class="pv${isDone(j) ? " ok" : ""}">${isDone(j) ? "✓ " + gotText(j) : (j === 3 && T.t3 ? L("還要回答選擇題", "còn câu hỏi chọn") : L("還沒做", "chưa làm"))}</span></button>`).join("");
   renderDone();
 }
 function renderDone() {
   const box = $("done");
   if (!allDone()) { box.style.display = "none"; return; }
-  if (!T.done) { T.done = Date.now(); save(); }
+  if (!T.done) { T.done = Date.now(); save(); setTimeout(() => box.scrollIntoView({ behavior: "smooth", block: "start" }), 0); }   // 第一次全部做完：捲到最上面的完成畫面
   const t = new Date(T.done), p2 = (n) => String(n).padStart(2, "0");
   const when = `${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}`;
   const nm = $("name").value.trim();
@@ -450,7 +499,10 @@ document.addEventListener("click", (e) => {
   if (b.dataset.preset) { presetName = b.dataset.preset; MAP = parse(PRESETS[presetName]); edited = false; stopAnim(); shown = null; RUN = null; render(); }
   else if (b.dataset.tool) { tool = b.dataset.tool; render(); }
   else if (b.dataset.algo) { algo = b.dataset.algo; stopAnim(); shown = null; RUN = null; render(); }
-  else if (b.dataset.grab) grab(b.dataset.grab);
+  else if (b.id === "btnGrab") grab("t" + curTask);
+  else if (b.dataset.goto) goTask(+b.dataset.goto, true);
+  else if (b.id === "curPrev") goTask(curTask === 1 ? 5 : curTask - 1);
+  else if (b.id === "curNext") goTask(curTask === 5 ? 1 : curTask + 1);
   else if (b.id === "btnStep") run(true);
   else if (b.id === "btnRun") run(false);
   else if (b.id === "btnClear") { stopAnim(); shown = null; RUN = null; draw(); renderRes(); setStepLabel(); }
@@ -458,7 +510,7 @@ document.addEventListener("click", (e) => {
   else if (b.id === "btnZh") { LANG = "zh"; store.set("w12lang", LANG); render(); }
   else if (b.id === "btnVi") { LANG = "vi"; store.set("w12lang", LANG); render(); }
 });
-document.addEventListener("change", (e) => { if (e.target.id === "t3c") { T.t3c = e.target.value; save(); renderTasks(); } });
+document.addEventListener("change", (e) => { if (e.target.id === "t3c") { T.t3c = e.target.value; save(); finished(3); } });
 $("pen").addEventListener("input", () => { stopAnim(); shown = null; RUN = null; render(); });
 $("sid").addEventListener("input", () => { load(); save(); renderTasks(); });
 $("name").addEventListener("input", () => { save(); renderDone(); });
