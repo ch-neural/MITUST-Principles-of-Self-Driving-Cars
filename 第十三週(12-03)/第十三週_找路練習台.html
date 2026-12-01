@@ -290,6 +290,8 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 let cell = 30;
 function resize() {
   const ps = getComputedStyle(cv.parentElement), w = cv.parentElement.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+  // 12/01：地圖區塊隱藏時（例如網頁打開就停在任務 5）寬度是 0，不要把畫布算成 0×0；等區塊出現、render() 再呼叫時才算
+  if (!(w > 0)) return;
   cell = Math.floor(Math.min(36, w / W));
   const dpr = window.devicePixelRatio || 1;
   cv.width = W * cell * dpr; cv.height = H * cell * dpr; cv.style.width = W * cell + "px"; cv.style.height = H * cell + "px";
@@ -541,7 +543,7 @@ function render() {
   $("penLab").textContent = L(`離障礙物遠一點：${$("pen").value}`, `Tránh xa vật cản: ${$("pen").value}`);
   $("penNote").textContent = L("走進貼著障礙物的格子，每格多扣這麼多分（旁邊 8 格、連斜角，有障礙物就算）。", "Đi vào ô sát vật cản thì mỗi ô bị trừ thêm từng này điểm (8 ô xung quanh, kể cả ô chéo, có vật cản là tính).");
   setStepLabel(); $("btnRun").textContent = L("直接找", "Tìm ngay");
-  renderRes(); renderTasks(); draw();
+  renderRes(); renderTasks(); resize();   // 每次更新畫面都重算畫布大小（換題後地圖區塊可能剛出現）；resize 裡會 draw
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
