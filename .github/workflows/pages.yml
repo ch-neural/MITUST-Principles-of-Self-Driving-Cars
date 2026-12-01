@@ -38,6 +38,8 @@ on:
       - '第十二週(11-26)/第十二週_定位判讀遊戲.html'
       - '第十三週(12-03)/第十三週_找路練習台.html'
       - '第十三週(12-03)/第十三週_A星上台開車台.html'
+      - '第十三週(12-03)/自動駕駛原理_第十三週_課程講義.pdf'
+      - '第十三週(12-03)/Nguyen_ly_xe_tu_lai_Tuan_13_Tai_lieu_hoc_tap.pdf'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -96,6 +98,8 @@ jobs:
             第十二週(11-26)/第十二週_定位判讀遊戲.html
             第十三週(12-03)/第十三週_找路練習台.html
             第十三週(12-03)/第十三週_A星上台開車台.html
+            第十三週(12-03)/自動駕駛原理_第十三週_課程講義.pdf
+            第十三週(12-03)/Nguyen_ly_xe_tu_lai_Tuan_13_Tai_lieu_hoc_tap.pdf
           sparse-checkout-cone-mode: false
 
       - name: Configure GitHub Pages
@@ -155,6 +159,8 @@ jobs:
           cp -- '第十三週(12-03)/第十三週_找路練習台.html' _site/week13/plan/index.html
           # 第十三週：A* 上台開車台（第 2 節第 8 張上台用：畫牆、看 A* 逐格找路、小車開到一半丟違停車就重算；單一檔案、不連外、不收答案）
           cp -- '第十三週(12-03)/第十三週_A星上台開車台.html' _site/week13/drive/index.html
+          cp -- '第十三週(12-03)/自動駕駛原理_第十三週_課程講義.pdf' _site/week13/note-zh.pdf
+          cp -- '第十三週(12-03)/Nguyen_ly_xe_tu_lai_Tuan_13_Tai_lieu_hoc_tap.pdf' _site/week13/note-vi.pdf
 
       - name: Upload the website
         uses: actions/upload-pages-artifact@v4
