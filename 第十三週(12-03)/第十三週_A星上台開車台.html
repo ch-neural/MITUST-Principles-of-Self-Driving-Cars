@@ -175,6 +175,7 @@ let map = defaultMap(), drops = new Set();      // drops：開車時丟的違停
 let tool = "wall", mode = "astar", speed = 4;
 let state = "edit";        // edit | search | paused | found | nopath | drive | replan | stopped | arrived
 let S = null, timer = null, path = null, car = null, carIdx = 0, carDir = [1, 0];
+let basePath = null;       // 從 S 找到的原始路線：到達後按「再開一次」就用它重開（違停車清掉）
 let cell = 40, cv = $("cv"), ctx = cv.getContext("2d");
 let results = {};          // 同一張地圖兩種找法的結果（地圖一改就清掉）：{ sig, greedy:{seen,len}, astar:{seen,len} }
 const mapSig = () => [...map.walls].sort().join(";") + "|" + map.S + "|" + map.G;
@@ -239,8 +240,9 @@ function renderInfo() {
   $("btnPause").disabled = !(busy || state === "paused");
   $("btnPause").innerHTML = state === "paused" ? "▶ 繼續<small>Tiếp tục</small>" : "⏸ 暫停<small>Tạm dừng</small>";
   $("btnStep").disabled = busy || driving || state === "arrived";
-  $("btnDrive").disabled = !(state === "found" || state === "stopped");
-  $("btnDrive").innerHTML = state === "stopped" ? "▶ 繼續（重新算）<small>Tiếp tục (tính lại)</small>" : "🚗 開車<small>Lái xe</small>";
+  $("btnDrive").disabled = !(state === "found" || state === "stopped" || (state === "arrived" && basePath));
+  $("btnDrive").innerHTML = state === "stopped" ? "▶ 繼續（重新算）<small>Tiếp tục (tính lại)</small>"
+    : state === "arrived" ? "🔁 再開一次<small>Chạy lại</small>" : "🚗 開車<small>Lái xe</small>";
   document.querySelectorAll("#tools button,#modes button,#btnClear,#btnDefault").forEach((b) => b.disabled = busy || driving || state === "paused");
 }
 
@@ -270,7 +272,7 @@ function finish() {
     return;
   }
   if (path) {
-    state = "found";
+    state = "found"; basePath = path;
     if (results.sig !== mapSig()) results = { sig: mapSig() };
     results[mode] = { seen: S.seen.length, len: pathLen(path) };
     say(mode === "greedy" ? `找到了：只往 G 衝，看了 ${S.seen.length} 格，路長 ${pathLen(path)}（不一定最短）。按「開車」` : `找到了：看了 ${S.seen.length} 格，路長 ${pathLen(path)}，這是最短的路。從 G 倒著接回 S＝黃色路線。按「開車」`,
@@ -293,7 +295,7 @@ function drive() {
   timer = null;
   if (state !== "drive") return;
   if (pathBlocked(live(), path, carIdx)) return replan();
-  if (carIdx >= path.length - 1) { state = "arrived"; say("到達終點！", "Đã tới đích!"); draw(); return; }
+  if (carIdx >= path.length - 1) { state = "arrived"; say("到達終點！按「再開一次」可以從 S 重開，換個地方丟違停車", "Đã tới đích! Bấm «Chạy lại» để chạy lại từ S"); draw(); return; }
   const a = path[carIdx], b = path[carIdx + 1]; carDir = [b[0] - a[0], b[1] - a[1]];
   carIdx++; car = b; draw();
   timer = setTimeout(drive, 400);
@@ -301,6 +303,7 @@ function drive() {
 function startDrive() {
   stopTimer();
   if (state === "stopped") return replan();
+  if (state === "arrived") { drops.clear(); path = basePath; }      // 再開一次：回到 S、違停車清掉、走原來的路線
   car = path[0]; carIdx = 0; if (path[1]) carDir = [path[1][0] - path[0][0], path[1][1] - path[0][1]];
   state = "drive"; S = null; say("開車中：點一下格子，可以丟一台違停車擋路", "Đang chạy: bấm vào ô để đặt một xe đỗ sai chắn đường"); draw();
   timer = setTimeout(drive, 400);
@@ -315,7 +318,7 @@ function replan() {
 function cellAt(ev) { const r = cv.getBoundingClientRect(); return [Math.floor((ev.clientX - r.left) / cell), Math.floor((ev.clientY - r.top) / cell)]; }
 const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 let dragging = false;
-function toEdit() { stopTimer(); S = null; path = null; car = null; drops.clear(); state = "edit"; }
+function toEdit() { stopTimer(); S = null; path = null; basePath = null; car = null; drops.clear(); state = "edit"; }
 function editCell([x, y]) {
   if (x < 0 || y < 0 || x >= map.W || y >= map.H) return;
   const k = K(x, y), p = [x, y];
