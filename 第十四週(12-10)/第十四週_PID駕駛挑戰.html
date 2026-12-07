@@ -25,6 +25,11 @@
   .seg button{border-radius:0;background:transparent;padding:6px 10px;font-weight:500}
   .seg button.on{background:var(--teal);color:#06231f;font-weight:700}
   .lbl2{font-size:12.5px;color:var(--mute)}
+  .envs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0}
+  .env{display:flex;gap:8px;align-items:center;text-align:left;background:#1d3a5a;border:2px solid transparent;padding:8px 10px;font-weight:600;line-height:1.25}
+  .env .ic{font-size:24px}
+  .env small{display:block;font-weight:400;color:var(--mute);font-size:11.5px}
+  .env.on{border-color:var(--amber);background:#2a4a6e}
   .stage{position:relative}
   canvas{display:block;width:100%;border-radius:10px}
   #coach{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;background:rgba(255,255,255,.96);color:#10203a;
@@ -48,7 +53,8 @@
   .pc{color:var(--amber)} .ic{color:var(--purple)} .dc{color:var(--teal)}
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
-  @media (max-width:640px){ .grid{grid-template-columns:1fr} h1{font-size:18px} .big{font-size:26px} }
+  @media (max-width:640px){ .grid{grid-template-columns:1fr} h1{font-size:18px} .big{font-size:26px}
+    #coach{position:static;transform:none;max-width:100%;margin-top:6px;min-height:62px;display:block;font-size:14px} #coach.idle{background:rgba(255,255,255,.12);color:var(--mute)} }
 </style>
 </head>
 <body>
@@ -56,23 +62,11 @@
   <h1>控制實驗室：車速 PID <span class="tag">製作中・第一階段</span></h1>
   <div class="vi">Phòng thí nghiệm điều khiển: PID tốc độ (đang làm, giai đoạn 1)</div>
 
+  <div class="lbl2" style="margin-top:8px">選一個環境 · Chọn môi trường：</div>
+  <div class="envs" id="envs"></div>
   <div class="row">
-    <select id="preset"></select>
     <button id="share">分享這組設定</button>
     <input id="shareBox" readonly>
-  </div>
-
-  <div class="row">
-    <span class="lbl2">蓋路 · Xây đường：</span>
-    <button class="blk" data-b="S">直線</button>
-    <button class="blk" data-b="L">左彎</button>
-    <button class="blk" data-b="R">右彎</button>
-    <button class="blk" data-b="U">上坡</button>
-    <button class="blk" data-b="D">下坡</button>
-    <span class="seg" title="彎道"><button data-c="soft" class="on">緩彎</button><button data-c="sharp">急彎</button></span>
-    <span class="seg" title="坡度"><button data-g="3" class="on">3%</button><button data-g="6">6%</button></span>
-    <button id="undo">復原</button>
-    <button id="clear">清除</button>
   </div>
 
   <div class="stage">
@@ -247,23 +241,25 @@
   // ───────── 內建情境
   const S = { t: "S" };
   const PRESETS = {
-    slide: { zh: "投影片情境：平路接 3% 上坡（75.6 → 90）", vi: "Như slide: đường bằng rồi dốc 3%", mode: "slide", vUser: 90, v0: 75.6, P: 0.8, I: 0, D: 0,
+    slide: { icon: "📊", zh: "投影片情境：平路接 3% 上坡", vi: "Như slide: đường bằng rồi dốc 3%", mode: "slide", vUser: 90, v0: 75.6, P: 0.8, I: 0, D: 0,
       blocks: [S, S, S, S, S, S, S, S, S, { t: "S", n: 50 }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }] },
-    mountain: { zh: "山路：連續上下坡", vi: "Đường núi: lên xuống liên tục", vUser: 70, v0: 50, P: 2, I: 0.5, D: 0.5,
+    mountain: { icon: "⛰️", zh: "山路：連續上下坡", vi: "Đường núi: lên xuống liên tục", vUser: 70, v0: 50, P: 2, I: 0.5, D: 0.5,
       blocks: [S, { t: "L", v: "soft" }, { t: "U", v: "3" }, { t: "U", v: "6" }, { t: "R", v: "soft" }, { t: "D", v: "6" }, { t: "D", v: "3" }, S, { t: "U", v: "6" }, { t: "D", v: "6" }, S] },
-    city: { zh: "市區：幾個急彎", vi: "Nội thành: vài khúc cua gắt", vUser: 50, v0: 30, P: 2, I: 0.5, D: 0.5,
+    city: { icon: "🏙️", zh: "市區：幾個急彎", vi: "Nội thành: vài khúc cua gắt", vUser: 50, v0: 30, P: 2, I: 0.5, D: 0.5,
       blocks: [S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S] },
-    hairpin: { zh: "髮夾彎：下坡接急彎", vi: "Cua tay áo: xuống dốc rồi cua gắt", vUser: 60, v0: 40, P: 2, I: 0.5, D: 0.5,
+    hairpin: { icon: "↩️", zh: "髮夾彎：下坡接急彎", vi: "Cua tay áo: xuống dốc rồi cua gắt", vUser: 60, v0: 40, P: 2, I: 0.5, D: 0.5,
       blocks: [S, { t: "D", v: "6" }, { t: "L", v: "sharp" }, { t: "L", v: "sharp" }, { t: "U", v: "6" }, S] },
-    highway: { zh: "高速公路：長直線＋緩彎", vi: "Cao tốc: đường thẳng dài, cua nhẹ", vUser: 100, v0: 80, P: 2, I: 0.5, D: 0.5,
+    highway: { icon: "🛣️", zh: "高速公路：長直線＋緩彎", vi: "Cao tốc: đường thẳng dài, cua nhẹ", vUser: 100, v0: 80, P: 2, I: 0.5, D: 0.5,
       blocks: [S, S, S, { t: "L", v: "soft" }, S, S, S, { t: "R", v: "soft" }, S, S, S] },
+    steep: { icon: "🧗", zh: "長陡坡：6% 上坡再下坡", vi: "Dốc dài 6%: lên rồi xuống", vUser: 80, v0: 60, P: 2, I: 0, D: 0,
+      blocks: [S, S, { t: "U", v: "6" }, { t: "U", v: "6" }, { t: "U", v: "6" }, S, { t: "D", v: "6" }, { t: "D", v: "6" }, S, S] },
   };
 
   const api = { buildRoad, targetProfile, makeSim, encodeState, decodeState, PRESETS, CONST: { G, M_CAR, C_AIR, F_ROLL, KMH, DT, FMAX, FMIN, CURVE } };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LabModel = api;
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
-<script>// 控制實驗室：畫面與互動（第一階段：蓋路、車速 PID、即時回饋；方向盤完美跟線）
+<script>// 控制實驗室：畫面與互動（第一階段：選環境、車速 PID、即時回饋；方向盤完美跟線）
 (function () {
   "use strict";
   const LM = window.LabModel, C = LM.CONST, KMH = C.KMH;
@@ -299,7 +295,7 @@
     const v0 = isSlide() ? 75.6 : (LM.PRESETS[app.preset] ? LM.PRESETS[app.preset].v0 : Math.min(30, app.vUser));
     app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: app.P, I: app.I, D: app.D }) : null;
     app.trace = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
-    $("go").disabled = !app.sim; $("msg").textContent = app.sim ? "" : "先蓋路：按上面的「直線」「左彎」…一段一段接起來。 · Hãy xây đường trước.";
+    $("go").disabled = !app.sim; $("msg").textContent = app.sim ? "" : "這條路是空的，請選一個環境。 · Hãy chọn một môi trường.";
     save(); drawAll(); updatePanel();
   }
 
@@ -333,9 +329,13 @@
     if (app.coachDone[key]) return; app.coachDone[key] = true;
     const [zh, vi] = TIPS[key];
     $("coach").innerHTML = zh.replace("%V", v) + `<div class="vi">${vi.replace("%V", v)}</div>`;
-    $("coach").style.display = "block"; app.coachT = 4.5;
+    $("coach").classList.remove("idle"); $("coach").style.display = "block"; app.coachT = 4.5;
   }
-  function hideCoach() { $("coach").style.display = "none"; app.coachT = 0; }
+  function hideCoach() {  // 手機上提示放在地圖下面、位置固定，平常顯示淡淡的說明，避免畫面跳動
+    const el = $("coach"); app.coachT = 0;
+    if (window.innerWidth <= 640) { el.classList.add("idle"); el.style.display = "block"; el.innerHTML = "教練提示會出現在這裡<div class='vi'>Gợi ý sẽ hiện ở đây</div>"; }
+    else el.style.display = "none";
+  }
   function coachCheck(st) {
     const f = app.flags, eK = st.e * KMH, onlyP = app.I === 0 && app.D === 0;
     const g = app.road.sample(st.s).grade;
@@ -383,7 +383,7 @@
   function drawMap() {
     const c = $("map").getContext("2d"), W = MW, H = MH, road = app.road;
     c.fillStyle = "#6fae5b"; c.fillRect(0, 0, W, H);
-    if (!road || road.len <= 0) { c.fillStyle = "#fff"; c.font = "16px " + FF; c.textAlign = "center"; c.fillText("按上面的積木開始蓋路", W / 2, H / 2); c.font = "13px " + FF; c.fillText("Bấm các khối ở trên để xây đường", W / 2, H / 2 + 22); return; }
+    if (!road || road.len <= 0) { c.fillStyle = "#fff"; c.font = "16px " + FF; c.textAlign = "center"; c.fillText("請選一個環境", W / 2, H / 2); c.font = "13px " + FF; c.fillText("Hãy chọn một môi trường", W / 2, H / 2 + 22); return; }
     const st = app.sim.state, car = road.sample(Math.min(st.s, road.len));
     const k = Math.max(2.2, W / 170), cx = W * 0.5, cy = H * 0.55;
     const X = (x) => cx + (x - car.x) * k, Y = (y) => cy - (y - car.y) * k;
@@ -497,7 +497,7 @@
 
   // ───────── 輸入
   function syncInputs() {
-    $("preset").value = LM.PRESETS[app.preset] ? app.preset : "custom";
+    document.querySelectorAll(".env").forEach((b) => b.classList.toggle("on", b.dataset.k === app.preset));
     $("tv").value = app.vUser; $("p").value = app.P; $("i").value = app.I; $("d").value = app.D;
     $("tv").disabled = isSlide();
     labels();
@@ -507,22 +507,13 @@
     $("pV").textContent = app.P.toFixed(1) + `（慢 1 公里，油門多 ${(app.P * 1000 / KMH / C.FMAX * 100).toFixed(1)}%）`;
     $("iV").textContent = app.I.toFixed(2); $("dV").textContent = app.D.toFixed(2);
   }
-  function addBlock(t) {
-    const b = { t }; if (t === "L" || t === "R") b.v = app.curve; if (t === "U" || t === "D") b.v = app.grade;
-    if (app.blocks.length >= 60) return;
-    if (isSlide()) { app.preset = "custom"; $("preset").value = "custom"; $("tv").disabled = false; app.vUser = 90; }
-    app.preset = "custom"; app.blocks.push(b); app.runs = []; newRun(); syncInputs();
-  }
   function init() {
-    const sel = $("preset");
-    for (const [k, p] of Object.entries(LM.PRESETS)) { const o = document.createElement("option"); o.value = k; o.textContent = p.zh + " · " + p.vi; sel.appendChild(o); }
-    const o = document.createElement("option"); o.value = "custom"; o.textContent = "自己蓋的路 · Đường tự xây"; sel.appendChild(o);
-    sel.onchange = () => { if (sel.value !== "custom") applyPreset(sel.value); };
-    document.querySelectorAll("[data-b]").forEach((b) => b.onclick = () => addBlock(b.dataset.b));
-    document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { app.curve = b.dataset.c; document.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); });
-    document.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => { app.grade = b.dataset.g; document.querySelectorAll("[data-g]").forEach((x) => x.classList.toggle("on", x === b)); });
-    $("undo").onclick = () => { if (!app.blocks.length) return; app.blocks.pop(); app.preset = "custom"; app.runs = []; newRun(); syncInputs(); };
-    $("clear").onclick = () => { app.blocks = []; app.preset = "custom"; app.runs = []; newRun(); syncInputs(); };
+    const box = $("envs");
+    for (const [k, p] of Object.entries(LM.PRESETS)) {
+      const b = document.createElement("button"); b.className = "env"; b.dataset.k = k;
+      b.innerHTML = `<span class="ic">${p.icon || "🚗"}</span><span>${p.zh}<small>${p.vi}</small></span>`;
+      b.onclick = () => applyPreset(k); box.appendChild(b);
+    }
     $("go").onclick = () => {
       if (!app.sim) return;
       if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; return; }
