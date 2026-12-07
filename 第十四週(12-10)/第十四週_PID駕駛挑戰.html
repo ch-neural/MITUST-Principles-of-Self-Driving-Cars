@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PID 駕駛挑戰（雛形）</title>
+<style>
+  :root{
+    --bg:#0f1b2d; --panel:#16263d; --ink:#eef3f8; --mute:#9fb3c8; --line:#2b4363;
+    --teal:#2bb3a3; --amber:#f2b134; --red:#e5534b; --green:#4cc38a; --blue:#6aa9ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Inter","Segoe UI",Roboto,Helvetica,Arial,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;}
+  .wrap{max-width:920px;margin:0 auto;padding:12px 16px 28px}
+  h1{font-size:20px;margin:4px 0 2px}
+  .vi{color:var(--mute);font-size:13px}
+  .mission{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px;line-height:1.5}
+  .mission b{color:var(--amber)}
+  canvas{display:block;width:100%;border-radius:10px;background:#87c4ee}
+  .hud{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .speed{font-size:40px;font-weight:700;line-height:1}
+  .speed small{font-size:15px;color:var(--mute);font-weight:400}
+  .bar{height:16px;border-radius:8px;background:#0b1422;position:relative;overflow:hidden;margin:4px 0 2px}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:8px}
+  .lbl{display:flex;justify-content:space-between;font-size:13px}
+  .ctrl{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .slider{flex:1 1 280px}
+  input[type=range]{width:100%;accent-color:var(--amber)}
+  button{font:inherit;font-size:15px;border:0;border-radius:9px;padding:9px 16px;cursor:pointer;color:#10203a;background:var(--amber);font-weight:700}
+  button.ghost{background:#2b4363;color:var(--ink)}
+  #result{position:fixed;inset:0;background:rgba(5,10,20,.72);display:none;align-items:center;justify-content:center;padding:16px}
+  #result .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:440px;width:100%;padding:18px}
+  .stars{font-size:36px;letter-spacing:4px;margin:4px 0 8px}
+  .stat{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0;font-size:14px}
+  .hint{margin-top:10px;font-size:14px;line-height:1.5;color:var(--amber)}
+  .tag{display:inline-block;font-size:12px;background:#2b4363;border-radius:6px;padding:1px 7px;margin-left:6px;color:var(--mute)}
+  @media (max-width:600px){ .hud{grid-template-columns:1fr} .speed{font-size:32px} h1{font-size:18px} .slider{flex-basis:100%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>第 2 關：請 P 幫忙開車 <span class="tag">雛形</span></h1>
+  <div class="vi">Màn 2: Nhờ P lái giúp</div>
+  <div class="mission">
+    <b>任務：</b>從 75.6 公里加速到 <b>90 公里</b>，前面有一段上坡。平路和上坡都要穩，乘客的咖啡不能灑，也不能超過 93 被測速照相。<br>
+    <span class="vi">Nhiệm vụ: tăng từ 75,6 lên 90 km/h, phía trước có dốc. Phải giữ ổn định, cà phê không được đổ, không vượt 93 km/h kẻo bị bắn tốc độ.</span>
+  </div>
+
+  <canvas id="road" height="300"></canvas>
+
+  <div class="hud">
+    <div class="card">
+      <div class="speed"><span id="spd">75.6</span> <small>km/h ／ 目標 90</small></div>
+      <div class="lbl" style="margin-top:8px"><span id="pLbl">P 往前推 <span class="vi">P đẩy tới</span></span><span id="pN">0 N</span></div>
+      <div class="bar"><i id="pBar" style="background:var(--amber);width:0"></i></div>
+      <div class="lbl"><span>阻力往後拉（風、輪胎、坡）<span class="vi">lực cản</span></span><span id="rN">0 N</span></div>
+      <div class="bar"><i id="rBar" style="background:var(--blue);width:0"></i></div>
+      <div class="lbl" style="margin-top:6px"><span>☕ 咖啡還剩</span><span id="cup">100%</span></div>
+      <div class="lbl"><span>📸 罰單</span><span id="tix">0</span></div>
+      <div class="lbl"><span>📢 被叭</span><span id="honk">0</span></div>
+    </div>
+    <div class="card">
+      <canvas id="chart" height="190" style="background:transparent"></canvas>
+    </div>
+  </div>
+
+  <div class="ctrl">
+    <div class="slider">
+      <div class="lbl"><span><b>P 的份量</b>：差 1 公里，多推多少力 <span class="vi">Mức P: lệch 1 km/h thì đẩy thêm bao nhiêu</span></span><span id="pv"></span></div>
+      <input id="p" type="range" min="0.2" max="12" step="0.1" value="2">
+    </div>
+    <button id="go">開車 ▶</button>
+    <button id="slow" class="ghost">慢動作</button>
+  </div>
+  <div class="vi" style="margin-top:6px">開車中也可以拉旋鈕，馬上看到變化。<br>Có thể kéo núm ngay khi xe đang chạy.</div>
+</div>
+
+<div id="result"><div class="box">
+  <div style="font-size:18px;font-weight:700" id="rTitle">到站了！</div>
+  <div class="stars" id="rStars">★☆☆</div>
+  <div id="rStats"></div>
+  <div class="hint" id="rHint"></div>
+  <div style="margin-top:14px;display:flex;gap:10px"><button id="again">再試一次</button></div>
+</div></div>
+
+<script>
+// ───────── 車輛模型：和第 14 週投影片的 sim14.py 相同（1500 kg、空氣阻力 0.42·v²、滾動阻力、坡度、0.25 s 延遲＋0.3 s 一階）
+const G=9.81, M=1500, CA=0.42, FR=0.012*M*G, VREF=25, HILL=950, RAMP=30, GRADE=0.03, END=1950;
+const KMH=3.6, DT=0.01, DELAY_N=25, TAU=0.3, FMAX=5000, FMIN=-6000;
+const SLOSH_W=2*Math.PI*0.9, SLOSH_Z=0.15, SPILL_DEG=8;
+
+const $=id=>document.getElementById(id);
+const FF='"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+const road=$("road"), rctx=road.getContext("2d"), chart=$("chart"), cctx=chart.getContext("2d");
+let S, running=false, timeScale=3, last=0;
+
+function grade(s){ return GRADE*Math.min(1,Math.max(0,(s-HILL)/RAMP)); }
+function height(s){ // 路面高度（公尺）；坡度是真的 3%，畫面上會放大
+  if(s<=HILL) return 0;
+  if(s<=HILL+RAMP){ const x=s-HILL; return GRADE*x*x/(2*RAMP); }
+  return GRADE*RAMP/2 + GRADE*(s-HILL-RAMP);
+}
+function reset(){
+  const v=21;
+  S={t:0,s:0,v,Fa:FR+CA*v*v,buf:Array(DELAY_N).fill(FR+CA*v*v),a:0,u:0,res:FR+CA*v*v,
+     phi:0,dphi:0,cup:100,spilling:false,tix:0,tixCool:0,flash:0,honk:0,honkT:0,honkShow:0,lowT:0,
+     hist:[],vmax:v*KMH,errFlat:[],errHill:[],done:false};
+  updateHUD(); draw(); drawChart();
+}
+function kp(){ return parseFloat($("p").value)*1000; } // 和 sim14.py 一樣：N per (m/s)；滑桿 0.8 ＝ 投影片的 P800
+function step(){
+  const e=VREF-S.v;
+  let u=kp()*e; u=Math.min(Math.max(u,FMIN),FMAX);
+  S.buf.push(u); const ud=S.buf.shift();
+  S.Fa+=(ud-S.Fa)*DT/TAU;
+  const g=grade(S.s), th=Math.atan(g);
+  S.res=CA*S.v*S.v+FR+M*G*Math.sin(th);
+  const a=(S.Fa-S.res)/M;
+  S.v+=a*DT; S.s+=S.v*DT; S.t+=DT; S.a=a; S.u=u;
+  // 咖啡：杯子裡的液面像一個單擺，跟著加速度晃；偏離平衡太多就灑
+  const eq=Math.atan(a/G), dd=-SLOSH_W*SLOSH_W*(S.phi-eq)-2*SLOSH_Z*SLOSH_W*S.dphi;
+  S.dphi+=dd*DT; S.phi+=S.dphi*DT;
+  const sl=Math.abs(S.phi-eq)*180/Math.PI;
+  S.spilling = sl>SPILL_DEG && S.cup>0;
+  if(S.spilling) S.cup=Math.max(0,S.cup-(sl-SPILL_DEG)*1.6*DT);
+  // 測速照相
+  const kmh=S.v*KMH; S.vmax=Math.max(S.vmax,kmh);
+  S.tixCool=Math.max(0,S.tixCool-DT);
+  if(kmh>93 && S.tixCool===0){ S.tix++; S.flash=1; S.tixCool=4; }
+  // 太慢：起步 12 秒後還差 1.5 公里以上，連續 3 秒就被叭
+  if(S.t>12 && e*KMH>1.5){ S.lowT+=DT; if(S.lowT>3){ S.honk++; S.honkShow=1.2; S.lowT=0; } } else S.lowT=0;
+  // 計分用：平路後段、上坡後段的誤差
+  if(S.s>500 && S.s<HILL-50) S.errFlat.push(Math.abs(e*KMH));
+  if(S.s>HILL+400) S.errHill.push(Math.abs(e*KMH));
+  if(Math.round(S.t/DT)%10===0) S.hist.push([S.t,kmh]);
+  if(S.s>=END){ S.done=true; }
+}
+
+// ───────── 畫道路
+const PXM=8; // 每公尺幾個像素
+function fitCanvas(c,h){
+  const dpr=window.devicePixelRatio||1, w=c.clientWidth;
+  c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); c.getContext("2d").setTransform(dpr,0,0,dpr,0,0);
+  return w;
+}
+let RW=800, RH=300, CW=400, CH=190;
+function resize(){ RH=road.clientWidth<520?240:300; RW=fitCanvas(road,RH); CW=fitCanvas(chart,190); draw(); drawChart(); }
+function rnd(i){ const x=Math.sin(i*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+const VSCALE=5; // 坡度在畫面上放大 5 倍，才看得出上坡
+
+function draw(){
+  const c=rctx, W=RW, H=RH, carX=W*0.36, baseY=H*0.68;
+  const camY=height(S.s)*PXM*VSCALE;
+  const sx=s=>carX+(s-S.s)*PXM, sy=s=>baseY-height(s)*PXM*VSCALE+camY;
+  // 天空
+  let g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,"#7ec3f0"); g.addColorStop(1,"#cfe9fb"); c.fillStyle=g; c.fillRect(0,0,W,H);
+  // 遠山（視差 0.1）
+  c.fillStyle="#9bbfd6";
+  c.beginPath(); c.moveTo(0,H);
+  for(let x=0;x<=W;x+=8){ const wx=(x+S.s*PXM*0.1)/90; c.lineTo(x,H*0.42-18*Math.sin(wx)-10*Math.sin(wx*2.7)+camY*0.15); }
+  c.lineTo(W,H); c.fill();
+  // 中景：樹和房子（視差 0.5）
+  const par=0.5, start=Math.floor((S.s*par-carX/PXM)/14)-1;
+  for(let i=start;i<start+W/(14*PXM)+3;i++){
+    const wx=i*14, x=carX+(wx-S.s*par)*PXM, y=baseY-20+camY*0.5, r=rnd(i);
+    if(r<0.55){ c.fillStyle="#3f8f5a"; c.beginPath(); c.arc(x,y-26-r*10,12+r*6,0,7); c.fill(); c.fillStyle="#6b4b2a"; c.fillRect(x-2,y-18,4,16); }
+    else if(r<0.75){ c.fillStyle=["#f4d6a0","#e8b4a0","#c9d8e8"][i%3]; c.fillRect(x-14,y-30,28,26); c.fillStyle="#b5523b"; c.beginPath(); c.moveTo(x-17,y-30); c.lineTo(x,y-44); c.lineTo(x+17,y-30); c.fill(); }
+  }
+  // 地面與道路
+  const s0=S.s-carX/PXM-5, s1=S.s+(W-carX)/PXM+5;
+  c.fillStyle="#7bb661"; c.beginPath(); c.moveTo(0,H);
+  for(let s=s0;s<=s1;s+=2) c.lineTo(sx(s),sy(s)+2);
+  c.lineTo(W,H); c.fill();
+  c.strokeStyle="#4a4f57"; c.lineWidth=16; c.beginPath();
+  for(let s=s0;s<=s1;s+=2){ s===s0?c.moveTo(sx(s),sy(s)-6):c.lineTo(sx(s),sy(s)-6); } c.stroke();
+  c.strokeStyle="#f5f5f5"; c.lineWidth=2; c.setLineDash([]);
+  for(let s=Math.floor(s0/10)*10;s<s1;s+=10){ c.beginPath(); c.moveTo(sx(s),sy(s)-6); c.lineTo(sx(s+5),sy(s+5)-6); c.stroke(); }
+  // 路標：上坡、終點
+  sign(c,sx(HILL-90),sy(HILL-90),"上坡 3%","Dốc 3%","#f2b134");
+  sign(c,sx(END),sy(END),"終點","Đích","#4cc38a");
+  // 後面那台車
+  const fx=carX-62, fy=sy(S.s-7.7);
+  drawCar(c,fx,fy,"#c94a4a",0,S.s*1.0,0.85);
+  if(S.honkShow>0){ bubble(c,fx-6,fy-48,"叭！叭！","Bíp!"); }
+  // 我們的車（車身隨加速度前傾後仰）
+  const pitch=-S.a*0.035;
+  drawCar(c,carX,sy(S.s),"#3e7be0",pitch,S.s,1);
+  // 測速照相閃光
+  if(S.flash>0){ c.fillStyle=`rgba(255,255,255,${S.flash*0.75})`; c.fillRect(0,0,W,H);
+    c.font="bold 22px "+FF; c.fillStyle="#e5534b"; c.textAlign="center"; c.fillText("📸 測速照相！超過 93",W/2,H-38); c.font="14px "+FF; c.fillText("Bị bắn tốc độ!",W/2,H-18); }
+  // 車內小窗：乘客和咖啡
+  cabin(c,10,10);
+}
+function sign(c,x,y,zh,vi,col){
+  if(x<-60||x>RW+60) return;
+  c.fillStyle="#555"; c.fillRect(x-2,y-56,4,50);
+  c.fillStyle=col; c.fillRect(x-30,y-82,60,30); c.fillStyle="#1b1b1b"; c.textAlign="center";
+  c.font="bold 13px "+FF; c.fillText(zh,x,y-66); c.font="11px "+FF; c.fillText(vi,x,y-55);
+}
+function drawCar(c,x,y,col,pitch,dist,sc){
+  c.save(); c.translate(x,y-6); c.rotate(pitch); c.scale(sc,sc);
+  c.fillStyle=col; roundRect(c,-26,-30,52,22,6); c.fill();
+  c.fillStyle="#cfe6ff"; roundRect(c,-20,-27,16,9,2); c.fill(); roundRect(c,-1,-27,16,9,2); c.fill();
+  c.fillStyle="#ffe680"; c.fillRect(22,-16,4,4);
+  for(const wx of [-15,15]){
+    c.save(); c.translate(wx,-6); c.fillStyle="#1d1d1d"; c.beginPath(); c.arc(0,0,7,0,7); c.fill();
+    c.rotate(dist/0.33); c.strokeStyle="#bbb"; c.lineWidth=2; c.beginPath(); c.moveTo(-5,0); c.lineTo(5,0); c.moveTo(0,-5); c.lineTo(0,5); c.stroke(); c.restore();
+  }
+  c.restore();
+}
+function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function bubble(c,x,y,zh,vi){
+  c.fillStyle="#fff"; roundRect(c,x-34,y-20,72,34,8); c.fill();
+  c.fillStyle="#c94a4a"; c.font="bold 13px "+FF; c.textAlign="center"; c.fillText(zh,x+2,y-4); c.font="11px "+FF; c.fillText(vi,x+2,y+9);
+}
+function cabin(c,x,y){
+  c.fillStyle="rgba(15,27,45,.82)"; roundRect(c,x,y,150,86,10); c.fill();
+  const mood = S.cup<60||S.spilling ? "😵" : (S.honkShow>0||S.tix>0 ? "😠" : (S.cup<90 ? "😐" : "😊"));
+  c.font="34px "+FF; c.textAlign="left"; c.fillText(mood,x+10,y+48);
+  // 杯子
+  const cx=x+105, cy=y+62, tilt=Math.max(-0.6,Math.min(0.6,(S.phi-Math.atan(S.a/G))*2.2));
+  c.save(); c.beginPath(); c.moveTo(cx-18,cy-40); c.lineTo(cx+18,cy-40); c.lineTo(cx+13,cy); c.lineTo(cx-13,cy); c.closePath(); c.clip();
+  const level=cy-4-32*(S.cup/100);
+  c.fillStyle="#7a4a24"; c.translate(cx,level); c.rotate(tilt); c.fillRect(-40,0,80,60); c.restore();
+  c.strokeStyle="#eee"; c.lineWidth=2; c.beginPath(); c.moveTo(cx-18,cy-40); c.lineTo(cx-13,cy); c.lineTo(cx+13,cy); c.lineTo(cx+18,cy-40); c.stroke();
+  c.beginPath(); c.arc(cx+19,cy-22,7,-1.3,1.3); c.stroke();
+  if(S.spilling){ c.fillStyle="#7a4a24"; for(let k=0;k<3;k++){ c.beginPath(); c.arc(cx+(tilt>0?20:-20)+k*4*(tilt>0?1:-1),cy-38+k*9+((S.t*40)%9),2.5,0,7); c.fill(); } }
+  c.fillStyle="#9fb3c8"; c.font="11px "+FF; c.fillText("乘客 · khách",x+10,y+76);
+}
+
+// ───────── 速度曲線
+function drawChart(){
+  const c=cctx, W=CW, H=190, L=34, R=8, T=10, B=24;
+  c.clearRect(0,0,W,H);
+  const x=t=>L+(W-L-R)*t/85, y=v=>T+(H-T-B)*(95-v)/(95-80);
+  c.strokeStyle="#2b4363"; c.lineWidth=1; c.fillStyle="#9fb3c8"; c.font="11px "+FF; c.textAlign="right";
+  for(const v of [80,85,90,95]){ c.beginPath(); c.moveTo(L,y(v)); c.lineTo(W-R,y(v)); c.stroke(); c.fillText(v,L-4,y(v)+4); }
+  c.textAlign="center"; for(const t of [0,20,40,60,80]) c.fillText(t+"s",x(t),H-6);
+  c.setLineDash([5,4]); c.strokeStyle="#4cc38a"; c.lineWidth=2; c.beginPath(); c.moveTo(L,y(90)); c.lineTo(W-R,y(90)); c.stroke();
+  c.strokeStyle="#e5534b"; c.lineWidth=1; c.beginPath(); c.moveTo(L,y(93)); c.lineTo(W-R,y(93)); c.stroke(); c.setLineDash([]);
+  c.fillStyle="#4cc38a"; c.textAlign="left"; c.fillText("目標 90",L+4,y(90)-4); c.fillStyle="#e5534b"; c.fillText("93 照相",L+4,y(93)-4);
+  c.strokeStyle="#f2b134"; c.lineWidth=2.5; c.beginPath();
+  S.hist.forEach(([t,v],i)=>{ const yy=y(Math.max(80,Math.min(95,v))); i?c.lineTo(x(t),yy):c.moveTo(x(t),yy); }); c.stroke();
+}
+
+// ───────── HUD、結果
+function updateHUD(){
+  $("spd").textContent=(S.v*KMH).toFixed(1);
+  const pN=S.u, rN=S.res;
+  $("pLbl").innerHTML = pN>=0 ? 'P 往前推 <span class="vi">P đẩy tới</span>' : 'P 往後拉（煞車）<span class="vi">P kéo lại (phanh)</span>';
+  $("pN").textContent=Math.round(Math.abs(pN))+" N"; $("rN").textContent=Math.round(rN)+" N";
+  $("pBar").style.width=Math.min(100,Math.abs(pN)/50)+"%"; $("pBar").style.background = pN>=0 ? "var(--amber)" : "var(--red)";
+  $("rBar").style.width=Math.min(100,rN/50)+"%";
+  $("cup").textContent=Math.round(S.cup)+"%"; $("tix").textContent=S.tix; $("honk").textContent=S.honk;
+  $("pv").textContent="差 1 km/h 推 "+Math.round(kp()/KMH)+" N";
+}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:99;
+function finish(){
+  running=false; $("go").textContent="開車 ▶";
+  const ef=avg(S.errFlat), eh=avg(S.errHill);
+  let stars=1;
+  if(ef<1 && S.tix===0 && S.cup>=80) stars=2;
+  if(stars===2 && eh<0.2) stars=3;   // 只有 P 時做不到：上坡一定差一點
+  $("rStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
+  $("rTitle").textContent= stars>=2?"到站了，乘客還算滿意！":"到站了，可是乘客不太開心……";
+  const row=(a,b)=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`;
+  $("rStats").innerHTML = row("平路平均差 · lệch đường bằng", ef.toFixed(1)+" km/h") + row("上坡平均差 · lệch khi lên dốc", eh.toFixed(1)+" km/h")
+    + row("☕ 咖啡還剩 · cà phê còn", Math.round(S.cup)+"%") + row("📸 罰單 · vé phạt", S.tix) + row("📢 被叭 · bị bóp còi", S.honk) + row("最快 · nhanh nhất", S.vmax.toFixed(1)+" km/h");
+  let h;
+  if(S.cup<80 || S.tix>0) h="P 太大了：差一點就猛推，油門又慢半拍，車子衝過頭、一直晃。把 P 調小一點試試。<br><span class='vi'>P quá lớn: xe vượt quá và lắc. Thử giảm P.</span>";
+  else if(ef>=1) h="P 太小了：差一點只推一點點，推不過阻力，一直停在 90 下面，後面的車一直叭你。把 P 調大一點試試。<br><span class='vi'>P quá nhỏ: xe dừng dưới 90. Thử tăng P.</span>";
+  else h="很接近了！可是你看，上坡的時候還是差一點，怎麼調 P 都補不回來。只有 P，一定要有差才會推。下一關，我們請 I 來幫忙。<br><span class='vi'>Gần đạt rồi! Nhưng lên dốc vẫn thiếu một chút; chỉ có P thì phải có lệch mới đẩy. Màn sau nhờ I giúp.</span>";
+  $("rHint").innerHTML=h; $("result").style.display="flex";
+}
+
+function frame(ts){
+  if(!running) return;
+  const dtReal=Math.min(0.05,(ts-last)/1000||0); last=ts;
+  const n=Math.round(dtReal*timeScale/DT);
+  for(let k=0;k<n && !S.done;k++) step();
+  S.flash=Math.max(0,S.flash-dtReal*2); S.honkShow=Math.max(0,S.honkShow-dtReal);
+  updateHUD(); draw(); drawChart();
+  if(S.done){ finish(); return; }
+  requestAnimationFrame(frame);
+}
+$("go").onclick=()=>{
+  if(running){ running=false; $("go").textContent="繼續 ▶"; return; }
+  if(S.done) reset();
+  running=true; $("go").textContent="暫停 ⏸"; last=performance.now(); requestAnimationFrame(frame);
+};
+$("slow").onclick=()=>{ timeScale = timeScale===3?1:3; $("slow").textContent = timeScale===3?"慢動作":"正常速度"; };
+$("again").onclick=()=>{ $("result").style.display="none"; reset(); };
+$("p").oninput=()=>updateHUD();
+window.addEventListener("resize",resize);
+
+// 測試用：?snap=秒數&p=份量 直接算到那一刻畫一張
+reset(); resize();
+const q=new URLSearchParams(location.search);
+if(q.has("p")) $("p").value=q.get("p");
+if(q.has("snap")){ const T=parseFloat(q.get("snap")); while(S.t<T && !S.done) step(); if(q.has("flash")) S.flash=1; updateHUD(); draw(); drawChart(); if(S.done) finish(); }
+</script>
+</body>
+</html>
