@@ -12,7 +12,10 @@
     font-family:"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
   .wrap{max-width:980px;margin:0 auto;padding:10px 16px 28px}
   h1{font-size:20px;margin:4px 0 0}
-  .vi{color:var(--mute);font-size:12.5px}
+  .note{color:var(--mute);font-size:12.5px}
+  body.L-zh .vi{display:none} body.L-vi .zh{display:none}
+  .top{display:flex;align-items:center;gap:8px} .top h1{flex:1}
+  #langBtn{background:var(--teal);color:#06231f;font-weight:800;padding:7px 12px;white-space:nowrap}
   .tag{display:inline-block;font-size:12px;background:#2b4363;border-radius:6px;padding:1px 7px;margin-left:6px;color:var(--amber);vertical-align:middle}
   .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
   select,button{font:inherit;font-size:14px;border-radius:9px;border:0;padding:8px 12px;cursor:pointer}
@@ -34,14 +37,16 @@
   canvas{display:block;width:100%;border-radius:10px}
   #coach{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;background:rgba(255,255,255,.96);color:#10203a;
     border-radius:12px;padding:8px 14px;font-size:15px;line-height:1.45;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;text-align:left}
-  #coach .vi{color:#4a5d73}
   #coach b{color:#c0392b}
   .grid{display:grid;grid-template-columns:1.15fr 1fr;gap:10px;margin-top:10px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
   .card h3{margin:0 0 6px;font-size:15px}
   .think{font-size:14px}
   .think .r{display:grid;grid-template-columns:5.2em 1fr 4.8em;gap:6px;align-items:center;margin:5px 0}
-  .think .k{font-weight:700}
+  .think .k{font-weight:700;white-space:nowrap}
+  .think .num{white-space:nowrap}
+  body.L-vi .think .r{grid-template-columns:6.8em 1fr 5.6em}
+  body.L-vi .think .k{font-size:13px}
   .bar{height:14px;background:#0b1422;border-radius:7px;position:relative;overflow:hidden}
   .bar .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3b5577}
   .bar i{position:absolute;top:0;bottom:0;border-radius:7px}
@@ -55,7 +60,6 @@
   .expl .it:last-child{border-bottom:0}
   .expl .h{font-weight:800}
   .expl .n{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
-  .expl .vi{display:block}
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
   #envToggle,#tabbar{display:none}
@@ -63,7 +67,7 @@
   #tabbar button{flex:1;padding:9px 4px;font-size:14px;background:#1d3a5a}
   #tabbar button.on{background:var(--amber);color:#10203a;font-weight:800}
   @media (max-width:640px){ .grid{grid-template-columns:1fr} h1{font-size:18px} .big{font-size:26px}
-    .wrap{padding:8px 12px 20px} .tag{display:none} .wrap>.vi:first-of-type{display:none}
+    .wrap{padding:8px 12px 20px} .tag{display:none}
     #envToggle{display:flex;width:100%;margin-top:6px} #envBox{display:none} body.envOpen #envBox{display:block}
     .main{display:flex;flex-direction:column}
     #stage{order:1} #ctrl{order:2} #tabbar{order:3;display:flex} #gridWrap{order:4;margin-top:0} #pane-explain{order:5;margin-top:0!important} #pane-prof{order:6}
@@ -73,23 +77,24 @@
     #coach{position:static;transform:none;max-width:100%;margin-top:6px;min-height:62px;display:block;font-size:14px} #coach.idle{background:rgba(255,255,255,.12);color:var(--mute)} }
 </style>
 </head>
-<body>
+<body class="L-zh">
 <div class="wrap">
-  <h1>控制實驗室：車速 PID <span class="tag">製作中・第一階段</span></h1>
-  <div class="vi">Phòng thí nghiệm điều khiển: PID tốc độ (đang làm, giai đoạn 1)</div>
+  <div class="top">
+    <h1><span class="zh">控制實驗室：車速 PID</span><span class="vi">Phòng thí nghiệm điều khiển: PID tốc độ</span> <span class="tag"><span class="zh">製作中・第一階段</span><span class="vi">đang làm · giai đoạn 1</span></span></h1>
+    <button id="langBtn">Tiếng Việt</button>
+  </div>
 
-  <button id="envToggle" class="env"><span class="ic" id="envIc">🚗</span><span id="envName">選一個環境</span><span style="margin-left:auto">▾</span></button>
+  <button id="envToggle" class="env"><span class="ic" id="envIc">🚗</span><span id="envName"></span><span style="margin-left:auto">▾</span></button>
   <div id="envBox">
-    <div class="lbl2" style="margin-top:8px">選一個環境 · Chọn môi trường：</div>
+    <div class="lbl2" style="margin-top:8px"><span class="zh">選一個環境：</span><span class="vi">Chọn môi trường:</span></div>
     <div class="envs" id="envs"></div>
     <div class="row">
-      <button id="share">分享這組設定</button>
+      <button id="share"><span class="zh">分享這組設定</span><span class="vi">Chia sẻ cài đặt này</span></button>
       <input id="shareBox" readonly>
     </div>
   </div>
 
   <div class="main">
-
   <div class="stage" id="stage">
     <canvas id="map" height="320"></canvas>
     <div id="coach"></div>
@@ -98,54 +103,54 @@
 
   <div id="ctrl">
   <div class="row">
-    <button id="go" class="go">開車 ▶</button>
-    <button id="slow">慢動作</button>
-    <button id="reset">重來</button>
+    <button id="go" class="go"></button>
+    <button id="slow"></button>
+    <button id="reset"><span class="zh">重來</span><span class="vi">Làm lại</span></button>
     <span id="msg" class="lbl2"></span>
   </div>
   <div class="row" id="stepRow">
-    <span class="lbl2 hideM"><b style="color:var(--ink)">格放</b> · Xem từng khung（暫停時用）：</span>
-    <button id="prev">◀ 上一格</button>
-    <button id="next">下一格 ▶</button>
-    <span class="seg" title="每格多久"><button data-st="0.1" class="on">0.1 秒</button><button data-st="0.5">0.5 秒</button><button data-st="1">1 秒</button></span>
+    <span class="lbl2 hideM"><b style="color:var(--ink)"><span class="zh">格放</span><span class="vi">Xem từng khung</span></b><span class="zh">（暫停時用）：</span><span class="vi"> (khi tạm dừng):</span></span>
+    <button id="prev"><span class="zh">◀ 上一格</span><span class="vi">◀ Khung trước</span></button>
+    <button id="next"><span class="zh">下一格 ▶</span><span class="vi">Khung sau ▶</span></button>
+    <span class="seg"><button data-st="0.1" class="on">0.1 <span class="zh">秒</span><span class="vi">giây</span></button><button data-st="0.5">0.5 <span class="zh">秒</span><span class="vi">giây</span></button><button data-st="1">1 <span class="zh">秒</span><span class="vi">giây</span></button></span>
     <span id="clock" class="lbl2"></span>
   </div>
   </div>
   <div id="tabbar">
-    <button data-tab="think" class="on">量比修</button><button data-tab="explain">說明</button><button data-tab="set">設定</button><button data-tab="prof">路線圖</button>
+    <button data-tab="think" class="on"><span class="zh">量比修</span><span class="vi">Đo·So·Sửa</span></button><button data-tab="explain"><span class="zh">說明</span><span class="vi">Giải thích</span></button><button data-tab="set"><span class="zh">設定</span><span class="vi">Cài đặt</span></button><button data-tab="prof"><span class="zh">路線圖</span><span class="vi">Biểu đồ</span></button>
   </div>
 
   <div class="grid" id="gridWrap">
     <div class="card think pane" id="pane-think">
-      <h3>控制器在想什麼 <span class="vi">Bộ điều khiển đang nghĩ gì</span></h3>
-      <div class="r"><span class="k">量 đo</span><span>車速 <b class="big" id="vNow">0</b> km/h</span><span class="num" id="vRef">目標 –</span></div>
-      <div class="r"><span class="k">比 so</span><span id="eTxt">–</span><span></span></div>
-      <div class="vi" style="margin:6px 0 0"><b style="color:var(--ink)">算 tính</b>：三個幫手各算一份 · ba phần tự tính</div>
-      <div class="r"><span class="k pc">　P 現在</span><div class="bar"><span class="mid"></span><i id="bP"></i></div><span class="num" id="nP">0%</span></div>
-      <div class="r"><span class="k ic">　I 存錢筒</span><div class="bar"><span class="mid"></span><i id="bI"></i></div><span class="num" id="nI">0%</span></div>
-      <div class="r"><span class="k dc">　D 變多快</span><div class="bar"><span class="mid"></span><i id="bD"></i></div><span class="num" id="nD">0%</span></div>
-      <div class="r"><span class="k">修 sửa</span><div class="bar"><span class="mid"></span><i id="bU"></i></div><span class="num" id="nU">0%</span></div>
-      <div class="vi" style="margin-top:-2px">修＝三份加起來，送去踩油門或煞車 · sửa = cộng ba phần, gửi tới ga hoặc phanh</div>
-      <div class="r"><span class="k">阻力 cản</span><div class="bar"><span class="mid"></span><i id="bR"></i></div><span class="num" id="nR">0%</span></div>
-      <div class="r"><span class="k">結果</span><span id="resTxt" style="grid-column:2 / 4">–</span></div>
-      <div class="vi" id="rTxt" style="margin-top:2px"></div>
-      <div class="vi" style="margin-top:6px">長條往右＝踩油門，往左＝踩煞車；長條踩到 50% 就滿格。阻力＝風＋輪胎＋坡，要踩這麼多才撐得住。<br>Sang phải = đạp ga, sang trái = đạp phanh. Lực cản = gió + lốp + dốc.</div>
+      <h3><span class="zh">控制器在想什麼</span><span class="vi">Bộ điều khiển đang nghĩ gì</span></h3>
+      <div class="r"><span class="k"><span class="zh">量</span><span class="vi">Đo</span></span><span><span class="zh">車速</span><span class="vi">Tốc độ</span> <b class="big" id="vNow">0</b> km/h</span><span class="num" id="vRef">–</span></div>
+      <div class="r"><span class="k"><span class="zh">比</span><span class="vi">So</span></span><span id="eTxt">–</span><span></span></div>
+      <div class="note" style="margin:6px 0 0"><b style="color:var(--ink)"><span class="zh">算</span><span class="vi">Tính</span></b><span class="zh">：三個幫手各算一份</span><span class="vi">: ba "trợ thủ" mỗi người tính một phần</span></div>
+      <div class="r"><span class="k pc">　P <span class="zh">現在</span><span class="vi">hiện tại</span></span><div class="bar"><span class="mid"></span><i id="bP"></i></div><span class="num" id="nP">0%</span></div>
+      <div class="r"><span class="k ic">　I <span class="zh">存錢筒</span><span class="vi">cộng dồn</span></span><div class="bar"><span class="mid"></span><i id="bI"></i></div><span class="num" id="nI">0%</span></div>
+      <div class="r"><span class="k dc">　D <span class="zh">變多快</span><span class="vi">đổi nhanh</span></span><div class="bar"><span class="mid"></span><i id="bD"></i></div><span class="num" id="nD">0%</span></div>
+      <div class="r"><span class="k"><span class="zh">修</span><span class="vi">Sửa</span></span><div class="bar"><span class="mid"></span><i id="bU"></i></div><span class="num" id="nU">0%</span></div>
+      <div class="note" style="margin-top:-2px"><span class="zh">修＝三份加起來，送去踩油門或煞車</span><span class="vi">Sửa = cộng ba phần lại, gửi tới ga hoặc phanh</span></div>
+      <div class="r"><span class="k"><span class="zh">阻力</span><span class="vi">Lực cản</span></span><div class="bar"><span class="mid"></span><i id="bR"></i></div><span class="num" id="nR">0%</span></div>
+      <div class="r"><span class="k"><span class="zh">結果</span><span class="vi">Kết quả</span></span><span id="resTxt" style="grid-column:2 / 4">–</span></div>
+      <div class="note" id="rTxt" style="margin-top:2px"></div>
+      <div class="note" style="margin-top:6px"><span class="zh">長條往右＝踩油門，往左＝踩煞車；長條踩到 50% 就滿格。阻力＝風＋輪胎＋坡，要踩這麼多才撐得住。</span><span class="vi">Thanh sang phải = đạp ga, sang trái = đạp phanh; 50% là đầy thanh. Lực cản = gió + lốp + dốc, phải đạp chừng đó mới giữ được tốc độ.</span></div>
     </div>
     <div class="card pane" id="pane-set">
-      <h3>設定 <span class="vi">Cài đặt</span></h3>
-      <div class="sl"><div class="lbl"><span>目標車速 <span class="vi">tốc độ mục tiêu</span></span><b id="tvV"></b></div><input id="tv" type="range" min="20" max="120" step="5"></div>
-      <div class="sl"><div class="lbl"><span class="pc"><b>P</b> 看「現在差多少」 <span class="vi">nhìn lệch hiện tại</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
-      <div class="sl"><div class="lbl"><span class="ic"><b>I</b> 把差「存起來」 <span class="vi">cộng dồn lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"></div>
-      <div class="sl"><div class="lbl"><span class="dc"><b>D</b> 看差「變多快」 <span class="vi">nhìn lệch đổi nhanh cỡ nào</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
-      <div class="vi">開車中也可以拉，馬上生效。方向盤這一階段自動跟著路走。<br>Có thể kéo ngay khi xe chạy. Giai đoạn này vô lăng tự bám theo đường.</div>
+      <h3><span class="zh">設定</span><span class="vi">Cài đặt</span></h3>
+      <div class="sl"><div class="lbl"><span><span class="zh">目標車速</span><span class="vi">Tốc độ mục tiêu</span></span><b id="tvV"></b></div><input id="tv" type="range" min="20" max="120" step="5"></div>
+      <div class="sl"><div class="lbl"><span class="pc"><b>P</b> <span class="zh">看「現在差多少」</span><span class="vi">nhìn "bây giờ lệch bao nhiêu"</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
+      <div class="sl"><div class="lbl"><span class="ic"><b>I</b> <span class="zh">把差「存起來」</span><span class="vi">"cộng dồn" phần lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"></div>
+      <div class="sl"><div class="lbl"><span class="dc"><b>D</b> <span class="zh">看差「變多快」</span><span class="vi">nhìn lệch "đổi nhanh cỡ nào"</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
+      <div class="note"><span class="zh">開車中也可以拉，馬上生效。方向盤這一階段自動跟著路走。</span><span class="vi">Có thể kéo ngay khi xe đang chạy, có tác dụng liền. Giai đoạn này vô lăng tự bám theo đường.</span></div>
     </div>
   </div>
   <div class="card pane" id="pane-explain" style="margin-top:10px">
-    <h3>現在發生什麼事：一項一項看 <span class="vi">Chuyện gì đang xảy ra</span></h3>
+    <h3><span class="zh">現在發生什麼事：一項一項看</span><span class="vi">Chuyện gì đang xảy ra: xem từng mục</span></h3>
     <div id="explain" class="expl"></div>
   </div>
   </div>
-  <div class="vi" style="margin-top:10px">示意：簡化的車輛模型（1500 kg），和第 14 週投影片用的是同一個；不是某一台真車的數據。<br>Minh họa bằng mô hình xe đơn giản, giống mô hình trong slide tuần 14.</div>
+  <div class="note" style="margin-top:10px"><span class="zh">示意：簡化的車輛模型（1500 kg），和第 14 週投影片用的是同一個；不是某一台真車的數據。</span><span class="vi">Minh họa: mô hình xe đơn giản (1500 kg), giống mô hình trong slide tuần 14; không phải số liệu của một chiếc xe thật.</span></div>
 </div>
 <div id="toast"></div>
 <script>// 控制實驗室：模型（路線、規劃速度、車速 PID 模擬、分享編碼）。純函式，node 與瀏覽器共用。
@@ -315,7 +320,25 @@
   // ───────── 狀態
   const app = { preset: "slide", blocks: [], vUser: 90, P: 0.8, I: 0, D: 0, curve: "soft", grade: "3",
     running: false, timeScale: 3, sim: null, road: null, trace: [], runs: [], cup: 100, phi: 0, dphi: 0, spilling: false,
-    coachDone: {}, coachT: 0, flags: {}, lastReal: 0, hist: [], stepSize: 0.1, lastExplain: 0 };
+    coachDone: {}, coachT: 0, flags: {}, lastReal: 0, hist: [], stepSize: 0.1, lastExplain: 0, goState: "start", msgKey: "" };
+  app.lang = (() => { const q = new URLSearchParams(location.search).get("lang"); if (q === "vi" || q === "zh") return q; try { return localStorage.getItem("w14lang") || "zh"; } catch (e) { return "zh"; } })();
+  const T = (zh, vi) => (app.lang === "vi" ? vi : zh);
+  function applyLang() {
+    const vi = app.lang === "vi";
+    document.body.classList.toggle("L-vi", vi); document.body.classList.toggle("L-zh", !vi);
+    document.documentElement.lang = vi ? "vi" : "zh-Hant";
+    $("langBtn").textContent = vi ? "中文" : "Tiếng Việt";
+    document.title = T("控制實驗室：車速 PID", "Phòng thí nghiệm điều khiển: PID tốc độ");
+  }
+  const MSG = {
+    "": ["", ""],
+    empty: ["這條路是空的，請選一個環境。", "Đường đang trống, hãy chọn một môi trường."],
+    pause: ["暫停中：可以用「上一格、下一格」一格一格看。", "Đang tạm dừng: dùng «Khung trước / Khung sau» để xem từng khung."],
+    done: ["到終點了！換個設定再跑一次，淡線會留著比較。", "Tới đích rồi! Đổi cài đặt rồi chạy lại, đường mờ sẽ giữ lại để so sánh."],
+  };
+  function setMsg(k) { app.msgKey = k; $("msg").textContent = T(...MSG[k]); }
+  function goLabel(st) { if (st) app.goState = st; const L = { start: ["開車 ▶", "Chạy ▶"], pause: ["暫停 ⏸", "Tạm dừng ⏸"], cont: ["繼續 ▶", "Tiếp tục ▶"], again: ["再跑一次 ▶", "Chạy lại ▶"] }[app.goState]; $("go").textContent = T(...L); }
+  function slowLabel() { $("slow").textContent = app.timeScale === 3 ? T("慢動作", "Chạy chậm") : T("正常速度", "Tốc độ thường"); }
 
   function loadInitial() {
     const h = location.hash.startsWith("#s=") ? LM.decodeState(location.hash.slice(3)) : null;
@@ -334,13 +357,13 @@
 
   // ───────── 一趟
   function newRun() {
-    app.running = false; $("go").textContent = "開車 ▶";
+    app.running = false; goLabel("start");
     if (app.trace.length > 20) { app.runs.unshift({ pts: app.trace, label: `P ${app.P} I ${app.I} D ${app.D}` }); app.runs = app.runs.slice(0, 3); }
     app.road = LM.buildRoad(app.blocks, isSlide() ? { step: true } : {});
     const v0 = isSlide() ? 75.6 : (LM.PRESETS[app.preset] ? LM.PRESETS[app.preset].v0 : Math.min(30, app.vUser));
     app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: app.P, I: app.I, D: app.D }) : null;
     app.trace = []; app.hist = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
-    $("go").disabled = !app.sim; $("msg").textContent = app.sim ? "" : "這條路是空的，請選一個環境。 · Hãy chọn một môi trường.";
+    $("go").disabled = !app.sim; setMsg(app.sim ? "" : "empty");
     if (app.sim) pushHist(); save(); drawAll(); updatePanel(); explain(true); stepButtons();
   }
   function stepButtons() { const off = !app.sim || app.running; $("prev").disabled = off || app.hist.length < 2; $("next").disabled = off || (app.sim && app.sim.state.done); }
@@ -378,37 +401,48 @@
     const now = performance.now(); if (!force && now - (app.lastExplain || 0) < 300) return; app.lastExplain = now;
     const box = $("explain"); if (!app.sim) { box.innerHTML = ""; return; }
     const s = app.sim.state, I = app.sim.internals(), eK = s.e * KMH, g = app.road.sample(s.s).grade;
-    const P = (u) => Math.abs(pct(u)).toFixed(1) + "%", dir = (u) => (u >= 0 ? "油門" : "煞車");
+    const P = (u) => Math.abs(pct(u)).toFixed(1) + "%", dir = (u) => (u >= 0 ? T("油門", "ga") : T("煞車", "phanh"));
+    const n = (x) => `<span class="n">${x}</span>`;
     const vrefNow = s.vref * KMH, vAhead = app.sim.vrefAt(s.s + 60) * KMH;
-    const it = (h, zh, vi, cls) => `<div class="it"><span class="h ${cls || ""}">${h}</span><span>${zh}<span class="vi">${vi}</span></span></div>`;
+    const it = (hz, hv, zh, vi, cls) => `<div class="it"><span class="h ${cls || ""}">${T(hz, hv)}</span><span>${T(zh, vi)}</span></div>`;
     let html = "";
     // 量
-    let why = isSlide() ? "投影片情境固定 90。" : (vrefNow < app.vUser - 1 ? "比你設的 " + app.vUser + " 低，因為附近有彎，規劃先把目標降下來。" : (vAhead < vrefNow - 1 ? "前面有彎，規劃馬上要把目標降下來。" : "就是你設的目標車速。"));
-    html += it("量 đo", `車速 <span class="n">${f1(s.v * KMH)}</span> 公里，規劃給的目標 <span class="n">${f1(vrefNow)}</span> 公里。${why}`, `Tốc độ ${f1(s.v * KMH)} km/h, mục tiêu ${f1(vrefNow)} km/h.`);
+    const why = isSlide() ? [`投影片情境固定 90。`, `Tình huống như slide cố định 90.`]
+      : vrefNow < app.vUser - 1 ? [`比你設的 ${app.vUser} 低，因為附近有彎，規劃先把目標降下來。`, `Thấp hơn mức bạn đặt (${app.vUser}) vì gần đó có cua, kế hoạch hạ mục tiêu trước.`]
+      : vAhead < vrefNow - 1 ? [`前面有彎，規劃馬上要把目標降下來。`, `Phía trước có cua, kế hoạch sắp hạ mục tiêu.`] : [`就是你設的目標車速。`, `Đúng bằng tốc độ mục tiêu bạn đặt.`];
+    html += it("量", "Đo", `車速 ${n(f1(s.v * KMH))} 公里，規劃給的目標 ${n(f1(vrefNow))} 公里。${why[0]}`, `Tốc độ ${n(f1(s.v * KMH))} km/h, mục tiêu do kế hoạch đưa ra ${n(f1(vrefNow))} km/h. ${why[1]}`);
     // 比
-    html += it("比 so", Math.abs(eK) < 0.05 ? "目標 − 車速 ＝ <span class='n'>0</span>：剛好，沒有差。" : `目標 − 車速 ＝ <span class="n">${f1(eK)}</span> 公里：${eK > 0 ? "慢了，要多推。" : "快了，要往回拉。"}`, `Mục tiêu − tốc độ = ${f1(eK)} km/h.`);
+    html += it("比", "So", Math.abs(eK) < 0.05 ? `目標 − 車速 ＝ ${n(0)}：剛好，沒有差。` : `目標 − 車速 ＝ ${n(f1(eK))} 公里：${eK > 0 ? "慢了，要多推。" : "快了，要往回拉。"}`,
+      Math.abs(eK) < 0.05 ? `Mục tiêu − tốc độ = ${n(0)}: vừa đúng, không lệch.` : `Mục tiêu − tốc độ = ${n(f1(eK))} km/h: ${eK > 0 ? "chậm hơn, phải đẩy thêm." : "nhanh hơn, phải kéo lại."}`);
     // P
-    const pPerKmh = I.kp / KMH;
-    html += it("P 現在", I.kp ? `差 <span class="n">${f1(eK)}</span> 公里 × 份量 <span class="n">${app.P.toFixed(1)}</span>（每差 1 公里 ${P(pPerKmh)}）＝ ${dir(s.uP)} <span class="n">${P(s.uP)}</span>。差愈多踩愈多；差是 0 就完全不踩。` : "P 的份量是 0，不出力。",
-      `P = lệch × mức P = ${dir(s.uP) === "油門" ? "ga" : "phanh"} ${P(s.uP)}.`, "pc");
+    const pp = P(I.kp / KMH);
+    html += it("P 現在", "P hiện tại",
+      I.kp ? `差 ${n(f1(eK))} 公里 × 份量 ${n(app.P.toFixed(1))}（每差 1 公里 ${pp}）＝ ${dir(s.uP)} ${n(P(s.uP))}。差愈多踩愈多；差是 0 就完全不踩。` : `P 的份量是 0，不出力。`,
+      I.kp ? `Lệch ${n(f1(eK))} km/h × mức P ${n(app.P.toFixed(1))} (mỗi 1 km/h lệch là ${pp}) = ${dir(s.uP)} ${n(P(s.uP))}. Lệch càng nhiều đạp càng sâu; lệch bằng 0 thì không đạp gì.` : `Mức P bằng 0, không ra lực.`, "pc");
     // I
     const iSum = I.ki ? I.integ * KMH : 0, paused = I.ki && Math.abs(s.e) >= I.izone;
-    html += it("I 存錢筒", I.ki ? `之前每一刻的差一直加起來，存了 <span class="n">${f1(iSum)}</span>（公里×秒）× 份量 <span class="n">${app.I.toFixed(2)}</span> ＝ ${dir(s.uI)} <span class="n">${P(s.uI)}</span>。慢了就存進去、快了就領出來；差是 0，存的還在，所以它會繼續推。${paused ? "現在差超過 7.2 公里，<b>先不存</b>，免得存太多（抗積分飽和）。" : ""}` : "I 的份量是 0：沒有存錢筒，所以只要差是 0，就沒有人推（只有 P 會卡在差一點的地方）。",
-      `I cộng dồn lệch: ${f1(iSum)} → ${P(s.uI)}.`, "ic");
+    html += it("I 存錢筒", "I cộng dồn",
+      I.ki ? `之前每一刻的差一直加起來，存了 ${n(f1(iSum))}（公里×秒）× 份量 ${n(app.I.toFixed(2))} ＝ ${dir(s.uI)} ${n(P(s.uI))}。慢了就存進去、快了就領出來；差是 0，存的還在，所以它會繼續推。${paused ? "現在差超過 7.2 公里，<b>先不存</b>，免得存太多（抗積分飽和）。" : ""}`
+        : `I 的份量是 0：沒有存錢筒，所以只要差是 0，就沒有人推（只有 P 會卡在差一點的地方）。`,
+      I.ki ? `Cộng dồn phần lệch của từng lúc trước đây, được ${n(f1(iSum))} (km/h × giây) × mức I ${n(app.I.toFixed(2))} = ${dir(s.uI)} ${n(P(s.uI))}. Chậm thì cộng vào, nhanh thì trừ ra; lệch bằng 0 thì phần đã cộng vẫn còn, nên nó tiếp tục đẩy.${paused ? " Bây giờ lệch quá 7,2 km/h nên <b>tạm không cộng</b>, để khỏi cộng quá nhiều (chống bão hòa tích phân)." : ""}`
+        : `Mức I bằng 0: không cộng dồn, nên hễ lệch bằng 0 là không ai đẩy (chỉ có P sẽ kẹt ở chỗ lệch một chút).`, "ic");
     // D
     const dK = I.kd ? s.uD / I.kd * KMH : 0;
-    html += it("D 變多快", I.kd ? `差距每秒${dK < 0 ? "變小" : "變大"} <span class="n">${f1(Math.abs(dK))}</span> 公里 × 份量 <span class="n">${app.D.toFixed(2)}</span> ＝ ${dir(s.uD)} <span class="n">${P(s.uD)}</span>。${dK < -0.05 ? "差距縮得快，表示快到了，先往回扣，免得衝過頭。" : (dK > 0.05 ? "差距變大，趕快多推一點。" : "差距沒什麼變化，D 幾乎不出力。")}` : "D 的份量是 0，不管速度變多快，它都不出力。",
-      `D nhìn lệch đổi nhanh: ${f1(dK)} km/h mỗi giây → ${P(s.uD)}.`, "dc");
+    html += it("D 變多快", "D đổi nhanh",
+      I.kd ? `差距每秒${dK < 0 ? "變小" : "變大"} ${n(f1(Math.abs(dK)))} 公里 × 份量 ${n(app.D.toFixed(2))} ＝ ${dir(s.uD)} ${n(P(s.uD))}。${dK < -0.05 ? "差距縮得快，表示快到了，先往回扣，免得衝過頭。" : (dK > 0.05 ? "差距變大，趕快多推一點。" : "差距沒什麼變化，D 幾乎不出力。")}` : `D 的份量是 0，不管速度變多快，它都不出力。`,
+      I.kd ? `Phần lệch mỗi giây ${dK < 0 ? "giảm" : "tăng"} ${n(f1(Math.abs(dK)))} km/h × mức D ${n(app.D.toFixed(2))} = ${dir(s.uD)} ${n(P(s.uD))}. ${dK < -0.05 ? "Lệch giảm nhanh nghĩa là sắp tới, nên kéo lại trước để khỏi vượt quá." : (dK > 0.05 ? "Lệch tăng lên, đẩy thêm ngay." : "Lệch hầu như không đổi, D gần như không ra lực.")}` : `Mức D bằng 0, tốc độ đổi nhanh cỡ nào nó cũng không ra lực.`, "dc");
     // 修
-    const raw = s.uP + s.uI + s.uD, clip = Math.abs(raw - s.u) > 1;
-    html += it("修 sửa", `P＋I＋D ＝ ${dir(raw)} <span class="n">${P(raw)}</span>${clip ? `，超過上限，只能送 <span class="n">${P(s.u)}</span>` : ""}。這個指令要 0.25 秒後才開始生效，再慢慢上來（慢半拍）：現在實際出力 ${dir(s.Fa)} <span class="n">${P(s.Fa)}</span>${Math.abs(s.Fa - s.u) > 100 ? "，還在跟上" : ""}。`,
-      `Sửa = P + I + D = ${P(raw)}; lực thực tế bây giờ ${P(s.Fa)} (chậm nửa nhịp).`);
+    const raw = s.uP + s.uI + s.uD, clip = Math.abs(raw - s.u) > 1, lag = Math.abs(s.Fa - s.u) > 100;
+    html += it("修", "Sửa",
+      `P＋I＋D ＝ ${dir(raw)} ${n(P(raw))}${clip ? `，超過上限，只能送 ${n(P(s.u))}` : ""}。這個指令要 0.25 秒後才開始生效，再慢慢上來（慢半拍）：現在實際出力 ${dir(s.Fa)} ${n(P(s.Fa))}${lag ? "，還在跟上" : ""}。`,
+      `P + I + D = ${dir(raw)} ${n(P(raw))}${clip ? `, vượt giới hạn nên chỉ gửi được ${n(P(s.u))}` : ""}. Lệnh này 0,25 giây sau mới bắt đầu có tác dụng, rồi tăng dần (chậm nửa nhịp): lực thực tế bây giờ ${dir(s.Fa)} ${n(P(s.Fa))}${lag ? ", vẫn đang đuổi theo" : ""}.`);
     // 結果
-    const R = s.res.air + s.res.roll + s.res.grade;
-    html += it("結果", `實際出力 ${dir(s.Fa)} ${P(s.Fa)}，阻力要 ${P(R)}（風 ${P(s.res.air)}、輪胎 ${P(s.res.roll)}、坡 ${s.res.grade < 0 ? "−" : ""}${P(s.res.grade)}${g > 0 ? "，上坡" : g < 0 ? "，下坡在幫忙推" : ""}）。${s.a > 0.05 ? "推的比較大 → 車子<b>加速</b>" : s.a < -0.05 ? "拉的比較大 → 車子<b>變慢</b>" : "兩邊一樣大 → 車速<b>不變</b>"}（每秒 ${s.a >= 0 ? "+" : ""}${(s.a * KMH).toFixed(1)} 公里）。`,
-      `Lực thực tế ${P(s.Fa)}, lực cản ${P(R)} → ${s.a > 0.05 ? "tăng tốc" : s.a < -0.05 ? "chậm lại" : "giữ tốc độ"}.`);
+    const R = s.res.air + s.res.roll + s.res.grade, sg = s.res.grade < 0 ? "−" : "", av = (s.a >= 0 ? "+" : "") + (s.a * KMH).toFixed(1);
+    html += it("結果", "Kết quả",
+      `實際出力 ${dir(s.Fa)} ${P(s.Fa)}，阻力要 ${P(R)}（風 ${P(s.res.air)}、輪胎 ${P(s.res.roll)}、坡 ${sg}${P(s.res.grade)}${g > 0 ? "，上坡" : g < 0 ? "，下坡在幫忙推" : ""}）。${s.a > 0.05 ? "推的比較大 → 車子<b>加速</b>" : s.a < -0.05 ? "拉的比較大 → 車子<b>變慢</b>" : "兩邊一樣大 → 車速<b>不變</b>"}（每秒 ${av} 公里）。`,
+      `Lực thực tế ${dir(s.Fa)} ${P(s.Fa)}, lực cản cần ${P(R)} (gió ${P(s.res.air)}, lốp ${P(s.res.roll)}, dốc ${sg}${P(s.res.grade)}${g > 0 ? ", đang lên dốc" : g < 0 ? ", xuống dốc đang đẩy giúp" : ""}). ${s.a > 0.05 ? "Lực đẩy lớn hơn → xe <b>tăng tốc</b>" : s.a < -0.05 ? "Lực kéo lớn hơn → xe <b>chậm lại</b>" : "Hai bên bằng nhau → tốc độ <b>không đổi</b>"} (mỗi giây ${av} km/h).`);
     box.innerHTML = html;
-    $("clock").textContent = `第 ${s.t.toFixed(1)} 秒・${Math.round(s.s)} m`;
+    $("clock").textContent = T(`第 ${s.t.toFixed(1)} 秒・${Math.round(s.s)} m`, `Giây ${s.t.toFixed(1)} · ${Math.round(s.s)} m`);
   }
 
   // ───────── 教練提示（每趟每種一次）
@@ -427,12 +461,13 @@
   function tip(key, v) {
     if (app.coachDone[key]) return; app.coachDone[key] = true;
     const [zh, vi] = TIPS[key];
-    $("coach").innerHTML = zh.replace("%V", v) + `<div class="vi">${vi.replace("%V", v)}</div>`;
+    app.coachKey = key; app.coachV = v;
+    $("coach").innerHTML = T(zh, vi).replace("%V", v);
     $("coach").classList.remove("idle"); $("coach").style.display = "block"; app.coachT = 4.5;
   }
   function hideCoach() {  // 手機上提示放在地圖下面、位置固定，平常顯示淡淡的說明，避免畫面跳動
     const el = $("coach"); app.coachT = 0;
-    if (window.innerWidth <= 640) { el.classList.add("idle"); el.style.display = "block"; el.innerHTML = "教練提示會出現在這裡<div class='vi'>Gợi ý sẽ hiện ở đây</div>"; }
+    if (window.innerWidth <= 640) { el.classList.add("idle"); el.style.display = "block"; el.innerHTML = T("教練提示會出現在這裡", "Gợi ý sẽ hiện ở đây"); }
     else el.style.display = "none";
   }
   function coachCheck(st) {
@@ -456,23 +491,24 @@
   function setBar(id, nid, u, col, txt) {
     const p = Math.max(-100, Math.min(100, pct(u))), q = Math.max(-50, Math.min(50, p)), el = $(id);  // 長條：50% 就滿格（比較看得清楚）
     el.style.background = col; el.style.left = (q >= 0 ? 50 : 50 + q) + "%"; el.style.width = Math.max(Math.abs(q), 0.8) + "%";
-    $(nid).textContent = txt != null ? txt : (p >= 0 ? "油門 " : "煞車 ") + Math.abs(p).toFixed(0) + "%";
+    $(nid).textContent = txt != null ? txt : (p >= 0 ? T("油門 ", "ga ") : T("煞車 ", "phanh ")) + Math.abs(p).toFixed(0) + "%";
   }
   function updatePanel() {
     const s = app.sim ? app.sim.state : null;
     $("vNow").textContent = s ? (s.v * KMH).toFixed(1) : "–";
-    $("vRef").textContent = s ? "目標 " + (s.vref * KMH).toFixed(0) : "目標 –";
+    $("vRef").textContent = T("目標 ", "mục tiêu ") + (s ? (s.vref * KMH).toFixed(0) : "–");
     if (!s) return;
     const eK = s.e * KMH;
-    $("eTxt").innerHTML = Math.abs(eK) < 0.05 ? "剛好，差 0 · vừa đúng" : (eK > 0 ? `慢了 <b>${eK.toFixed(1)}</b> 公里 · chậm ${eK.toFixed(1)} km/h` : `快了 <b>${(-eK).toFixed(1)}</b> 公里 · nhanh ${(-eK).toFixed(1)} km/h`);
+    $("eTxt").innerHTML = Math.abs(eK) < 0.05 ? T("剛好，差 0", "vừa đúng, lệch 0") : (eK > 0 ? T(`慢了 <b>${eK.toFixed(1)}</b> 公里`, `chậm <b>${eK.toFixed(1)}</b> km/h`) : T(`快了 <b>${(-eK).toFixed(1)}</b> 公里`, `nhanh <b>${(-eK).toFixed(1)}</b> km/h`));
     setBar("bP", "nP", s.uP, "var(--amber)"); setBar("bI", "nI", s.uI, "var(--purple)"); setBar("bD", "nD", s.uD, "var(--teal)");
     setBar("bU", "nU", s.u, s.u >= 0 ? "var(--green)" : "var(--red)");
     const R = s.res.air + s.res.roll + s.res.grade;
-    setBar("bR", "nR", R, "var(--blue)", (R >= 0 ? "要 " : "被推 ") + Math.abs(pct(R)).toFixed(0) + "%");
+    setBar("bR", "nR", R, "var(--blue)", (R >= 0 ? T("要 ", "cần ") : T("被推 ", "được đẩy ")) + Math.abs(pct(R)).toFixed(0) + "%");
     const pc = (x) => Math.abs(pct(x)).toFixed(0) + "%";
     const acc = s.a;
-    $("resTxt").innerHTML = acc > 0.05 ? "推的比拉的大 → <b style='color:var(--green)'>車子加速</b> · xe tăng tốc" : (acc < -0.05 ? "拉的比推的大 → <b style='color:var(--red)'>車子變慢</b> · xe chậm lại" : "推的＝拉的 → <b>車速不變</b> · tốc độ không đổi");
-    $("rTxt").textContent = `風 ${pc(s.res.air)}・輪胎 ${pc(s.res.roll)}・坡 ${s.res.grade >= 0 ? "" : "−"}${pc(s.res.grade)}　（gió・lốp・dốc）`;
+    $("resTxt").innerHTML = acc > 0.05 ? T("推的比拉的大 → <b style='color:var(--green)'>車子加速</b>", "đẩy lớn hơn kéo → <b style='color:var(--green)'>xe tăng tốc</b>") : (acc < -0.05 ? T("拉的比推的大 → <b style='color:var(--red)'>車子變慢</b>", "kéo lớn hơn đẩy → <b style='color:var(--red)'>xe chậm lại</b>") : T("推的＝拉的 → <b>車速不變</b>", "đẩy = kéo → <b>tốc độ không đổi</b>"));
+    const gs = s.res.grade >= 0 ? "" : "−";
+    $("rTxt").textContent = T(`風 ${pc(s.res.air)}・輪胎 ${pc(s.res.roll)}・坡 ${gs}${pc(s.res.grade)}`, `gió ${pc(s.res.air)} · lốp ${pc(s.res.roll)} · dốc ${gs}${pc(s.res.grade)}`);
   }
 
   // ───────── 畫面：俯視地圖
@@ -484,7 +520,7 @@
   function drawMap() {
     const c = $("map").getContext("2d"), W = MW, H = MH, road = app.road;
     c.fillStyle = "#6fae5b"; c.fillRect(0, 0, W, H);
-    if (!road || road.len <= 0) { c.fillStyle = "#fff"; c.font = "16px " + FF; c.textAlign = "center"; c.fillText("請選一個環境", W / 2, H / 2); c.font = "13px " + FF; c.fillText("Hãy chọn một môi trường", W / 2, H / 2 + 22); return; }
+    if (!road || road.len <= 0) { c.fillStyle = "#fff"; c.font = "16px " + FF; c.textAlign = "center"; c.fillText(T("請選一個環境", "Hãy chọn một môi trường"), W / 2, H / 2); return; }
     const st = app.sim.state, car = road.sample(Math.min(st.s, road.len));
     const k = Math.max(2.2, W / 170), cx = W * 0.5, cy = H * 0.55;
     const X = (x) => cx + (x - car.x) * k, Y = (y) => cy - (y - car.y) * k;
@@ -506,9 +542,9 @@
     for (const sg of road.segs) {
       const p = road.sample(sg.s0 + 3), nx = -Math.sin(p.hd), ny = Math.cos(p.hd);
       if (sg.r) { const x = X(p.x + nx * 7.5), y = Y(p.y + ny * 7.5); c.fillStyle = "#fff"; c.strokeStyle = "#d33"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 12, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#111"; c.font = "bold 12px " + FF; c.textAlign = "center"; c.fillText(Math.round(sg.lim * KMH), x, y + 4); }
-      if (sg.g) { const x = X(p.x + nx * 9), y = Y(p.y + ny * 9); c.fillStyle = sg.g > 0 ? "#f2b134" : "#6aa9ff"; roundRect(c, x - 26, y - 10, 52, 20, 4); c.fill(); c.fillStyle = "#111"; c.font = "bold 12px " + FF; c.textAlign = "center"; c.fillText((sg.g > 0 ? "上坡 " : "下坡 ") + Math.round(Math.abs(sg.g) * 100) + "%", x, y + 4); }
+      if (sg.g) { const x = X(p.x + nx * 9), y = Y(p.y + ny * 9); c.fillStyle = sg.g > 0 ? "#f2b134" : "#6aa9ff"; roundRect(c, x - 32, y - 10, 64, 20, 4); c.fill(); c.fillStyle = "#111"; c.font = "bold 12px " + FF; c.textAlign = "center"; c.fillText((sg.g > 0 ? T("上坡 ", "Lên ") : T("下坡 ", "Xuống ")) + Math.round(Math.abs(sg.g) * 100) + "%", x, y + 4); }
     }
-    const e = road.sample(road.len); c.fillStyle = "#4cc38a"; c.font = "bold 13px " + FF; c.textAlign = "center"; c.fillText("🏁 終點", X(e.x), Y(e.y) - 14);
+    const e = road.sample(road.len); c.fillStyle = "#4cc38a"; c.font = "bold 13px " + FF; c.textAlign = "center"; c.fillText(T("🏁 終點", "🏁 Đích"), X(e.x), Y(e.y) - 14);
     // 車
     c.save(); c.translate(X(car.x), Y(car.y)); c.rotate(-car.hd);
     const L = Math.max(4.6 * k, 20), Wd = Math.max(2 * k, 9);
@@ -520,7 +556,7 @@
     cabin(c, 10, 10); overview(c, W - 132, 10, 122, 92, car);
     // 速度表
     c.fillStyle = "rgba(15,27,45,.82)"; roundRect(c, W - 132, H - 62, 122, 52, 10); c.fill();
-    c.font = "11px " + FF; c.fillStyle = "#9fb3c8"; c.textAlign = "left"; c.fillText("目標 " + (st.vref * KMH).toFixed(0) + " km/h", W - 124, H - 46);
+    c.font = "11px " + FF; c.fillStyle = "#9fb3c8"; c.textAlign = "left"; c.fillText(T("目標 ", "Mục tiêu ") + (st.vref * KMH).toFixed(0) + " km/h", W - 124, H - 46);
     c.fillStyle = "#fff"; c.font = "bold 22px " + FF; c.textAlign = "right"; c.fillText((st.v * KMH).toFixed(1), W - 50, H - 20);
     c.font = "11px " + FF; c.fillStyle = "#9fb3c8"; c.fillText("km/h", W - 16, H - 20);
   }
@@ -544,7 +580,7 @@
     c.strokeStyle = "#eee"; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 18, cy - 40); c.lineTo(cx - 13, cy); c.lineTo(cx + 13, cy); c.lineTo(cx + 18, cy - 40); c.stroke();
     c.beginPath(); c.arc(cx + 19, cy - 22, 7, -1.3, 1.3); c.stroke();
     if (app.spilling) { c.fillStyle = "#7a4a24"; for (let q = 0; q < 3; q++) { c.beginPath(); c.arc(cx + (tilt > 0 ? 20 : -20) + q * 4 * (tilt > 0 ? 1 : -1), cy - 38 + q * 9 + ((st.t * 40) % 9), 2.5, 0, 7); c.fill(); } }
-    c.fillStyle = "#9fb3c8"; c.font = "11px " + FF; c.fillText("乘客 · khách  ☕ " + Math.round(app.cup) + "%", x + 10, y + 78);
+    c.fillStyle = "#9fb3c8"; c.font = "11px " + FF; c.fillText(T("乘客", "Khách") + "  ☕ " + Math.round(app.cup) + "%", x + 10, y + 78);
   }
 
   // ───────── 畫面：路線剖面＋速度（橫軸都是距離）
@@ -557,7 +593,7 @@
     let h1 = 1e9, h2 = -1e9; for (let i = 0; i < road.arr.h.length; i += 4) { h1 = Math.min(h1, road.arr.h[i]); h2 = Math.max(h2, road.arr.h[i]); }
     if (h2 - h1 < 8) { const m = (h1 + h2) / 2; h1 = m - 4; h2 = m + 4; }
     const Yh = (h) => B1 - (B1 - T1) * (h - h1) / (h2 - h1);
-    c.fillStyle = "#9fb3c8"; c.font = "11px " + FF; c.textAlign = "left"; c.fillText("路的高低（放大看）· độ cao", L, 12);
+    c.fillStyle = "#9fb3c8"; c.font = "11px " + FF; c.textAlign = "left"; c.fillText(T("路的高低（放大看）", "Độ cao của đường (phóng to)"), L, 12);
     c.fillStyle = "#3d6b3a"; c.beginPath(); c.moveTo(X(0), B1 + 4);
     for (let s = 0; s <= road.len; s += Math.max(2, road.len / 300)) c.lineTo(X(s), Yh(road.sample(s).h)); c.lineTo(X(road.len), B1 + 4); c.fill();
     for (const sg of road.segs) if (sg.r) { c.fillStyle = "rgba(242,177,52,.18)"; c.fillRect(X(sg.s0), T1, X(sg.s1) - X(sg.s0), B2 - T1); }
@@ -570,7 +606,7 @@
     c.strokeStyle = "#2b4363"; c.lineWidth = 1; c.fillStyle = "#9fb3c8"; c.textAlign = "right";
     const stp = v2 - v1 > 40 ? 20 : (v2 - v1 > 15 ? 10 : 5);
     for (let v = Math.ceil(v1 / stp) * stp; v <= v2; v += stp) { c.beginPath(); c.moveTo(L, Yv(v)); c.lineTo(W - R, Yv(v)); c.stroke(); c.fillText(v, L - 4, Yv(v) + 4); }
-    c.textAlign = "left"; c.fillText("車速 km/h：虛線＝規劃的目標，黃線＝這一趟，淡線＝前幾趟 · tốc độ", L, T2 - 8);
+    c.textAlign = "left"; c.fillText(T("車速 km/h：虛線＝規劃的目標，黃線＝這一趟，淡線＝前幾趟", "Tốc độ km/h: nét đứt = mục tiêu, vàng = lần này, mờ = các lần trước"), L, T2 - 8);
     app.runs.forEach((r, n) => { c.strokeStyle = `rgba(238,243,248,${0.35 - n * 0.09})`; c.lineWidth = 1.5; c.beginPath(); r.pts.forEach(([s, v], i) => i ? c.lineTo(X(s), Yv(v)) : c.moveTo(X(s), Yv(v))); c.stroke();
       const last = r.pts[r.pts.length - 1]; if (last) { c.fillStyle = `rgba(238,243,248,${0.6 - n * 0.15})`; c.fillText(r.label, Math.min(X(last[0]) + 4, W - 110), Yv(last[1]) - 4); } });
     c.setLineDash([5, 4]); c.strokeStyle = "#4cc38a"; c.lineWidth = 2; c.beginPath();
@@ -592,7 +628,7 @@
     for (let q = 0; q < n && !app.sim.state.done; q++) tick();
     if (app.coachT > 0) { app.coachT -= dt; if (app.coachT <= 0) hideCoach(); }
     updatePanel(); drawAll(); explain(false);
-    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); $("go").textContent = "再跑一次 ▶"; $("msg").textContent = "到終點了！換個設定再跑一次，淡線會留著比較。 · Tới đích! Đổi cài đặt rồi chạy lại để so sánh."; return; }
+    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); goLabel("again"); setMsg("done"); return; }
     requestAnimationFrame(frame);
   }
 
@@ -608,28 +644,37 @@
   // ───────── 輸入
   function syncInputs() {
     document.querySelectorAll(".env[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === app.preset));
-    const pr = LM.PRESETS[app.preset]; $("envIc").textContent = pr ? pr.icon : "🔗"; $("envName").textContent = pr ? pr.zh : "分享來的設定";
+    const pr = LM.PRESETS[app.preset]; $("envIc").textContent = pr ? pr.icon : "🔗"; $("envName").textContent = pr ? T(pr.zh, pr.vi) : T("分享來的設定", "Cài đặt được chia sẻ");
     $("tv").value = app.vUser; $("p").value = app.P; $("i").value = app.I; $("d").value = app.D;
     $("tv").disabled = isSlide();
     labels();
   }
   function labels() {
-    $("tvV").textContent = isSlide() ? "90 km/h（投影片情境固定）" : app.vUser + " km/h";
-    $("pV").textContent = app.P.toFixed(1) + `（慢 1 公里，油門多 ${(app.P * 1000 / KMH / C.FMAX * 100).toFixed(1)}%）`;
+    $("tvV").textContent = isSlide() ? T("90 km/h（投影片情境固定）", "90 km/h (cố định như slide)") : app.vUser + " km/h";
+    const g1 = (app.P * 1000 / KMH / C.FMAX * 100).toFixed(1);
+    $("pV").textContent = app.P.toFixed(1) + T(`（慢 1 公里，油門多 ${g1}%）`, ` (chậm 1 km/h thì ga thêm ${g1}%)`);
     $("iV").textContent = app.I.toFixed(2); $("dV").textContent = app.D.toFixed(2);
   }
-  function init() {
-    const box = $("envs");
+  function renderEnvs() {
+    const box = $("envs"); box.innerHTML = "";
     for (const [k, p] of Object.entries(LM.PRESETS)) {
-      const b = document.createElement("button"); b.className = "env"; b.dataset.k = k;
-      b.innerHTML = `<span class="ic">${p.icon || "🚗"}</span><span>${p.zh}<small>${p.vi}</small></span>`;
+      const b = document.createElement("button"); b.className = "env" + (k === app.preset ? " on" : ""); b.dataset.k = k;
+      b.innerHTML = `<span class="ic">${p.icon || "🚗"}</span><span>${T(p.zh, p.vi)}</span>`;
       b.onclick = () => { applyPreset(k); document.body.classList.remove("envOpen"); }; box.appendChild(b);
     }
+  }
+  function init() {
+    renderEnvs();
+    $("langBtn").onclick = () => {
+      app.lang = app.lang === "vi" ? "zh" : "vi"; try { localStorage.setItem("w14lang", app.lang); } catch (e) {}
+      applyLang(); renderEnvs(); syncInputs(); goLabel(); slowLabel(); setMsg(app.msgKey); updatePanel(); explain(true); drawAll();
+      if (app.coachT > 0 && app.coachKey) { const [zh, vi] = TIPS[app.coachKey]; $("coach").innerHTML = T(zh, vi).replace("%V", app.coachV); } else if (app.coachT <= 0) hideCoach();
+    };
     $("go").onclick = () => {
       if (!app.sim) return;
-      if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; explain(true); stepButtons(); if (isPhone()) setTab("explain"); $("msg").textContent = "暫停中：可以用「上一格、下一格」一格一格看。 · Đang dừng: xem từng khung."; return; }
+      if (app.running) { app.running = false; goLabel("cont"); explain(true); stepButtons(); if (isPhone()) setTab("explain"); setMsg("pause"); return; }
       if (app.sim.state.done) newRun();
-      app.running = true; $("go").textContent = "暫停 ⏸"; $("msg").textContent = ""; stepButtons(); if (isPhone() && document.body.dataset.tab === "explain") setTab("think"); app.lastReal = performance.now(); requestAnimationFrame(frame);
+      app.running = true; goLabel("pause"); setMsg(""); stepButtons(); if (isPhone() && document.body.dataset.tab === "explain") setTab("think"); app.lastReal = performance.now(); requestAnimationFrame(frame);
     };
     $("envToggle").onclick = () => document.body.classList.toggle("envOpen");
     document.querySelectorAll("#tabbar button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
@@ -637,7 +682,7 @@
     $("prev").onclick = () => { stepBy(-1); stepButtons(); if (isPhone()) setTab("explain"); };
     $("next").onclick = () => { stepBy(1); stepButtons(); if (isPhone()) setTab("explain"); };
     document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { app.stepSize = +b.dataset.st; document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("on", x === b)); });
-    $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; $("slow").textContent = app.timeScale === 3 ? "慢動作" : "正常速度"; };
+    $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; slowLabel(); };
     $("reset").onclick = () => newRun();
     const onGain = () => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; labels(); if (app.sim) app.sim.setGains(app.P, app.I, app.D); save(); explain(true); };
     ["p", "i", "d"].forEach((id) => $(id).oninput = onGain);
@@ -645,11 +690,12 @@
     $("share").onclick = () => {
       const url = location.href.split("#")[0] + "#s=" + LM.encodeState(curState());
       const box = $("shareBox"); box.value = url; box.style.display = "block"; box.select();
-      const ok = () => toast("網址已複製，可以貼給同學 · Đã sao chép liên kết");
-      try { navigator.clipboard.writeText(url).then(ok, () => toast("請複製下面的網址 · Hãy sao chép liên kết bên dưới")); } catch (e) { toast("請複製下面的網址"); }
+      const ok = () => toast(T("網址已複製，可以貼給同學", "Đã sao chép liên kết, có thể gửi cho bạn"));
+      const bad = () => toast(T("請複製下面的網址", "Hãy sao chép liên kết bên dưới"));
+      try { navigator.clipboard.writeText(url).then(ok, bad); } catch (e) { bad(); }
     };
     window.addEventListener("resize", resize);
-    loadInitial(); syncInputs(); resize(); newRun();
+    applyLang(); slowLabel(); loadInitial(); syncInputs(); resize(); newRun();
     // 測試用：?snap=秒 直接算到那一刻
     const q = new URLSearchParams(location.search);
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
