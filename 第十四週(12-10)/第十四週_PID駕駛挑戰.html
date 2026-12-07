@@ -87,11 +87,14 @@
       <h3>控制器在想什麼 <span class="vi">Bộ điều khiển đang nghĩ gì</span></h3>
       <div class="r"><span class="k">量 đo</span><span>車速 <b class="big" id="vNow">0</b> km/h</span><span class="num" id="vRef">目標 –</span></div>
       <div class="r"><span class="k">比 so</span><span id="eTxt">–</span><span></span></div>
-      <div class="r"><span class="k pc">P 現在</span><div class="bar"><span class="mid"></span><i id="bP"></i></div><span class="num" id="nP">0%</span></div>
-      <div class="r"><span class="k ic">I 存錢筒</span><div class="bar"><span class="mid"></span><i id="bI"></i></div><span class="num" id="nI">0%</span></div>
-      <div class="r"><span class="k dc">D 變多快</span><div class="bar"><span class="mid"></span><i id="bD"></i></div><span class="num" id="nD">0%</span></div>
-      <div class="r"><span class="k">合起來</span><div class="bar"><span class="mid"></span><i id="bU"></i></div><span class="num" id="nU">0%</span></div>
-      <div class="r"><span class="k">阻力</span><div class="bar"><span class="mid"></span><i id="bR"></i></div><span class="num" id="nR">0%</span></div>
+      <div class="vi" style="margin:6px 0 0"><b style="color:var(--ink)">算 tính</b>：三個幫手各算一份 · ba phần tự tính</div>
+      <div class="r"><span class="k pc">　P 現在</span><div class="bar"><span class="mid"></span><i id="bP"></i></div><span class="num" id="nP">0%</span></div>
+      <div class="r"><span class="k ic">　I 存錢筒</span><div class="bar"><span class="mid"></span><i id="bI"></i></div><span class="num" id="nI">0%</span></div>
+      <div class="r"><span class="k dc">　D 變多快</span><div class="bar"><span class="mid"></span><i id="bD"></i></div><span class="num" id="nD">0%</span></div>
+      <div class="r"><span class="k">修 sửa</span><div class="bar"><span class="mid"></span><i id="bU"></i></div><span class="num" id="nU">0%</span></div>
+      <div class="vi" style="margin-top:-2px">修＝三份加起來，送去踩油門或煞車 · sửa = cộng ba phần, gửi tới ga hoặc phanh</div>
+      <div class="r"><span class="k">阻力 cản</span><div class="bar"><span class="mid"></span><i id="bR"></i></div><span class="num" id="nR">0%</span></div>
+      <div class="r"><span class="k">結果</span><span id="resTxt" style="grid-column:2 / 4">–</span></div>
       <div class="vi" id="rTxt" style="margin-top:2px"></div>
       <div class="vi" style="margin-top:6px">長條往右＝踩油門，往左＝踩煞車；長條踩到 50% 就滿格。阻力＝風＋輪胎＋坡，要踩這麼多才撐得住。<br>Sang phải = đạp ga, sang trái = đạp phanh. Lực cản = gió + lốp + dốc.</div>
     </div>
@@ -371,6 +374,8 @@
     const R = s.res.air + s.res.roll + s.res.grade;
     setBar("bR", "nR", R, "var(--blue)", (R >= 0 ? "要 " : "被推 ") + Math.abs(pct(R)).toFixed(0) + "%");
     const pc = (x) => Math.abs(pct(x)).toFixed(0) + "%";
+    const acc = s.a;
+    $("resTxt").innerHTML = acc > 0.05 ? "推的比拉的大 → <b style='color:var(--green)'>車子加速</b> · xe tăng tốc" : (acc < -0.05 ? "拉的比推的大 → <b style='color:var(--red)'>車子變慢</b> · xe chậm lại" : "推的＝拉的 → <b>車速不變</b> · tốc độ không đổi");
     $("rTxt").textContent = `風 ${pc(s.res.air)}・輪胎 ${pc(s.res.roll)}・坡 ${s.res.grade >= 0 ? "" : "−"}${pc(s.res.grade)}　（gió・lốp・dốc）`;
   }
 
