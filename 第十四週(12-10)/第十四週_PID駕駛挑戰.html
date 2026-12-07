@@ -51,6 +51,11 @@
   .sl .lbl{display:flex;justify-content:space-between;font-size:13.5px;gap:8px}
   input[type=range]{width:100%;accent-color:var(--amber)}
   .pc{color:var(--amber)} .ic{color:var(--purple)} .dc{color:var(--teal)}
+  .expl .it{display:grid;grid-template-columns:4.6em 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}
+  .expl .it:last-child{border-bottom:0}
+  .expl .h{font-weight:800}
+  .expl .n{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+  .expl .vi{display:block}
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
   @media (max-width:640px){ .grid{grid-template-columns:1fr} h1{font-size:18px} .big{font-size:26px}
@@ -81,6 +86,13 @@
     <button id="reset">重來</button>
     <span id="msg" class="lbl2"></span>
   </div>
+  <div class="row" id="stepRow">
+    <span class="lbl2"><b style="color:var(--ink)">格放</b> · Xem từng khung（暫停時用）：</span>
+    <button id="prev">◀ 上一格</button>
+    <button id="next">下一格 ▶</button>
+    <span class="seg" title="每格多久"><button data-st="0.1" class="on">0.1 秒</button><button data-st="0.5">0.5 秒</button><button data-st="1">1 秒</button></span>
+    <span id="clock" class="lbl2"></span>
+  </div>
 
   <div class="grid">
     <div class="card think">
@@ -106,6 +118,10 @@
       <div class="sl"><div class="lbl"><span class="dc"><b>D</b> 看差「變多快」 <span class="vi">nhìn lệch đổi nhanh cỡ nào</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
       <div class="vi">開車中也可以拉，馬上生效。方向盤這一階段自動跟著路走。<br>Có thể kéo ngay khi xe chạy. Giai đoạn này vô lăng tự bám theo đường.</div>
     </div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <h3>現在發生什麼事：一項一項看 <span class="vi">Chuyện gì đang xảy ra</span></h3>
+    <div id="explain" class="expl"></div>
   </div>
   <div class="vi" style="margin-top:10px">示意：簡化的車輛模型（1500 kg），和第 14 週投影片用的是同一個；不是某一台真車的數據。<br>Minh họa bằng mô hình xe đơn giản, giống mô hình trong slide tuần 14.</div>
 </div>
@@ -218,6 +234,10 @@
       setGains(P, I, D) { kp = (P || 0) * 1000; const kiNew = (I || 0) * 1000; if (kiNew && ki) integ = integ * ki / kiNew; else if (!kiNew) integ = 0; ki = kiNew; kd = (D || 0) * 1000; },
       setTarget(kmh) { if (slide) return; vUser = kmh; prof = targetProfile(road, vUser); },
       vrefAt(s) { return prof(s); },
+      // 格放用：存檔／讀檔（增益不讀回來，維持使用者現在的設定）
+      snapshot() { return { st: Object.assign({}, st, { res: Object.assign({}, st.res) }), integ, ePrev, buf: buf.slice() }; },
+      restore(sn) { Object.assign(st, sn.st, { res: Object.assign({}, sn.st.res) }); integ = sn.integ; ePrev = sn.ePrev; buf.length = 0; for (const x of sn.buf) buf.push(x); },
+      internals() { return { integ, ePrev, kp, ki, kd, delay: DELAY, tau: TAU, izone: IZONE, imax: IMAX, fmax: FMAX, fmin: FMIN }; },
     };
   }
 
@@ -273,7 +293,7 @@
   // ───────── 狀態
   const app = { preset: "slide", blocks: [], vUser: 90, P: 0.8, I: 0, D: 0, curve: "soft", grade: "3",
     running: false, timeScale: 3, sim: null, road: null, trace: [], runs: [], cup: 100, phi: 0, dphi: 0, spilling: false,
-    coachDone: {}, coachT: 0, flags: {}, lastReal: 0 };
+    coachDone: {}, coachT: 0, flags: {}, lastReal: 0, hist: [], stepSize: 0.1, lastExplain: 0 };
 
   function loadInitial() {
     const h = location.hash.startsWith("#s=") ? LM.decodeState(location.hash.slice(3)) : null;
@@ -297,10 +317,11 @@
     app.road = LM.buildRoad(app.blocks, isSlide() ? { step: true } : {});
     const v0 = isSlide() ? 75.6 : (LM.PRESETS[app.preset] ? LM.PRESETS[app.preset].v0 : Math.min(30, app.vUser));
     app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: app.P, I: app.I, D: app.D }) : null;
-    app.trace = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
+    app.trace = []; app.hist = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
     $("go").disabled = !app.sim; $("msg").textContent = app.sim ? "" : "這條路是空的，請選一個環境。 · Hãy chọn một môi trường.";
-    save(); drawAll(); updatePanel();
+    if (app.sim) pushHist(); save(); drawAll(); updatePanel(); explain(true); stepButtons();
   }
+  function stepButtons() { const off = !app.sim || app.running; $("prev").disabled = off || app.hist.length < 2; $("next").disabled = off || (app.sim && app.sim.state.done); }
 
   // ───────── 每 0.01 秒
   function tick() {
@@ -311,8 +332,61 @@
     app.dphi += dd * C.DT; app.phi += app.dphi * C.DT;
     const sl = Math.abs(app.phi - eq) * 180 / Math.PI;
     app.spilling = sl > SPILL && app.cup > 0; if (app.spilling) app.cup = Math.max(0, app.cup - (sl - SPILL) * 1.6 * C.DT);
-    if (Math.round(st.t / C.DT) % 10 === 0) app.trace.push([st.s, st.v * KMH, st.vref * KMH]);
+    if (Math.round(st.t / C.DT) % 10 === 0) { app.trace.push([st.s, st.v * KMH, st.vref * KMH]); pushHist(); }
     coachCheck(st);
+  }
+
+  // ───────── 格放：每 0.1 秒存一份，往回看就讀回來
+  function pushHist() { app.hist.push({ sn: app.sim.snapshot(), cup: app.cup, phi: app.phi, dphi: app.dphi, spilling: app.spilling, tl: app.trace.length }); if (app.hist.length > 4000) app.hist.shift(); }
+  function stepBy(dir) {
+    if (!app.sim || app.running) return;
+    if (dir > 0) { const n = Math.round(app.stepSize / C.DT); for (let q = 0; q < n && !app.sim.state.done; q++) tick(); }
+    else {
+      const target = app.sim.state.t - app.stepSize - 1e-6; let h = null;
+      while (app.hist.length && app.hist[app.hist.length - 1].sn.st.t > target) app.hist.pop();
+      h = app.hist[app.hist.length - 1]; if (!h) return;
+      app.sim.restore(h.sn); app.cup = h.cup; app.phi = h.phi; app.dphi = h.dphi; app.spilling = h.spilling; app.trace.length = h.tl;
+    }
+    hideCoach(); updatePanel(); drawAll(); explain(true);
+  }
+
+  // ───────── 逐項說明（用現在的數字解釋）
+  const f1 = (x) => (Math.abs(x) < 0.05 ? 0 : x).toFixed(1);
+  function explain(force) {
+    const now = performance.now(); if (!force && now - (app.lastExplain || 0) < 300) return; app.lastExplain = now;
+    const box = $("explain"); if (!app.sim) { box.innerHTML = ""; return; }
+    const s = app.sim.state, I = app.sim.internals(), eK = s.e * KMH, g = app.road.sample(s.s).grade;
+    const P = (u) => Math.abs(pct(u)).toFixed(1) + "%", dir = (u) => (u >= 0 ? "油門" : "煞車");
+    const vrefNow = s.vref * KMH, vAhead = app.sim.vrefAt(s.s + 60) * KMH;
+    const it = (h, zh, vi, cls) => `<div class="it"><span class="h ${cls || ""}">${h}</span><span>${zh}<span class="vi">${vi}</span></span></div>`;
+    let html = "";
+    // 量
+    let why = isSlide() ? "投影片情境固定 90。" : (vrefNow < app.vUser - 1 ? "比你設的 " + app.vUser + " 低，因為附近有彎，規劃先把目標降下來。" : (vAhead < vrefNow - 1 ? "前面有彎，規劃馬上要把目標降下來。" : "就是你設的目標車速。"));
+    html += it("量 đo", `車速 <span class="n">${f1(s.v * KMH)}</span> 公里，規劃給的目標 <span class="n">${f1(vrefNow)}</span> 公里。${why}`, `Tốc độ ${f1(s.v * KMH)} km/h, mục tiêu ${f1(vrefNow)} km/h.`);
+    // 比
+    html += it("比 so", Math.abs(eK) < 0.05 ? "目標 − 車速 ＝ <span class='n'>0</span>：剛好，沒有差。" : `目標 − 車速 ＝ <span class="n">${f1(eK)}</span> 公里：${eK > 0 ? "慢了，要多推。" : "快了，要往回拉。"}`, `Mục tiêu − tốc độ = ${f1(eK)} km/h.`);
+    // P
+    const pPerKmh = I.kp / KMH;
+    html += it("P 現在", I.kp ? `差 <span class="n">${f1(eK)}</span> 公里 × 份量 <span class="n">${app.P.toFixed(1)}</span>（每差 1 公里 ${P(pPerKmh)}）＝ ${dir(s.uP)} <span class="n">${P(s.uP)}</span>。差愈多踩愈多；差是 0 就完全不踩。` : "P 的份量是 0，不出力。",
+      `P = lệch × mức P = ${dir(s.uP) === "油門" ? "ga" : "phanh"} ${P(s.uP)}.`, "pc");
+    // I
+    const iSum = I.ki ? I.integ * KMH : 0, paused = I.ki && Math.abs(s.e) >= I.izone;
+    html += it("I 存錢筒", I.ki ? `之前每一刻的差一直加起來，存了 <span class="n">${f1(iSum)}</span>（公里×秒）× 份量 <span class="n">${app.I.toFixed(2)}</span> ＝ ${dir(s.uI)} <span class="n">${P(s.uI)}</span>。慢了就存進去、快了就領出來；差是 0，存的還在，所以它會繼續推。${paused ? "現在差超過 7.2 公里，<b>先不存</b>，免得存太多（抗積分飽和）。" : ""}` : "I 的份量是 0：沒有存錢筒，所以只要差是 0，就沒有人推（只有 P 會卡在差一點的地方）。",
+      `I cộng dồn lệch: ${f1(iSum)} → ${P(s.uI)}.`, "ic");
+    // D
+    const dK = I.kd ? s.uD / I.kd * KMH : 0;
+    html += it("D 變多快", I.kd ? `差距每秒${dK < 0 ? "變小" : "變大"} <span class="n">${f1(Math.abs(dK))}</span> 公里 × 份量 <span class="n">${app.D.toFixed(2)}</span> ＝ ${dir(s.uD)} <span class="n">${P(s.uD)}</span>。${dK < -0.05 ? "差距縮得快，表示快到了，先往回扣，免得衝過頭。" : (dK > 0.05 ? "差距變大，趕快多推一點。" : "差距沒什麼變化，D 幾乎不出力。")}` : "D 的份量是 0，不管速度變多快，它都不出力。",
+      `D nhìn lệch đổi nhanh: ${f1(dK)} km/h mỗi giây → ${P(s.uD)}.`, "dc");
+    // 修
+    const raw = s.uP + s.uI + s.uD, clip = Math.abs(raw - s.u) > 1;
+    html += it("修 sửa", `P＋I＋D ＝ ${dir(raw)} <span class="n">${P(raw)}</span>${clip ? `，超過上限，只能送 <span class="n">${P(s.u)}</span>` : ""}。這個指令要 0.25 秒後才開始生效，再慢慢上來（慢半拍）：現在實際出力 ${dir(s.Fa)} <span class="n">${P(s.Fa)}</span>${Math.abs(s.Fa - s.u) > 100 ? "，還在跟上" : ""}。`,
+      `Sửa = P + I + D = ${P(raw)}; lực thực tế bây giờ ${P(s.Fa)} (chậm nửa nhịp).`);
+    // 結果
+    const R = s.res.air + s.res.roll + s.res.grade;
+    html += it("結果", `實際出力 ${dir(s.Fa)} ${P(s.Fa)}，阻力要 ${P(R)}（風 ${P(s.res.air)}、輪胎 ${P(s.res.roll)}、坡 ${s.res.grade < 0 ? "−" : ""}${P(s.res.grade)}${g > 0 ? "，上坡" : g < 0 ? "，下坡在幫忙推" : ""}）。${s.a > 0.05 ? "推的比較大 → 車子<b>加速</b>" : s.a < -0.05 ? "拉的比較大 → 車子<b>變慢</b>" : "兩邊一樣大 → 車速<b>不變</b>"}（每秒 ${s.a >= 0 ? "+" : ""}${(s.a * KMH).toFixed(1)} 公里）。`,
+      `Lực thực tế ${P(s.Fa)}, lực cản ${P(R)} → ${s.a > 0.05 ? "tăng tốc" : s.a < -0.05 ? "chậm lại" : "giữ tốc độ"}.`);
+    box.innerHTML = html;
+    $("clock").textContent = `第 ${s.t.toFixed(1)} 秒・${Math.round(s.s)} m`;
   }
 
   // ───────── 教練提示（每趟每種一次）
@@ -495,8 +569,8 @@
     const n = Math.round(dt * app.timeScale / C.DT);
     for (let q = 0; q < n && !app.sim.state.done; q++) tick();
     if (app.coachT > 0) { app.coachT -= dt; if (app.coachT <= 0) hideCoach(); }
-    updatePanel(); drawAll();
-    if (app.sim.state.done) { app.running = false; $("go").textContent = "再跑一次 ▶"; $("msg").textContent = "到終點了！換個設定再跑一次，淡線會留著比較。 · Tới đích! Đổi cài đặt rồi chạy lại để so sánh."; return; }
+    updatePanel(); drawAll(); explain(false);
+    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); $("go").textContent = "再跑一次 ▶"; $("msg").textContent = "到終點了！換個設定再跑一次，淡線會留著比較。 · Tới đích! Đổi cài đặt rồi chạy lại để so sánh."; return; }
     requestAnimationFrame(frame);
   }
 
@@ -521,13 +595,16 @@
     }
     $("go").onclick = () => {
       if (!app.sim) return;
-      if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; return; }
+      if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; explain(true); stepButtons(); $("msg").textContent = "暫停中：可以用「上一格、下一格」一格一格看。 · Đang dừng: xem từng khung."; return; }
       if (app.sim.state.done) newRun();
-      app.running = true; $("go").textContent = "暫停 ⏸"; $("msg").textContent = ""; app.lastReal = performance.now(); requestAnimationFrame(frame);
+      app.running = true; $("go").textContent = "暫停 ⏸"; $("msg").textContent = ""; stepButtons(); app.lastReal = performance.now(); requestAnimationFrame(frame);
     };
+    $("prev").onclick = () => { stepBy(-1); stepButtons(); };
+    $("next").onclick = () => { stepBy(1); stepButtons(); };
+    document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { app.stepSize = +b.dataset.st; document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("on", x === b)); });
     $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; $("slow").textContent = app.timeScale === 3 ? "慢動作" : "正常速度"; };
     $("reset").onclick = () => newRun();
-    const onGain = () => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; labels(); if (app.sim) app.sim.setGains(app.P, app.I, app.D); save(); };
+    const onGain = () => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; labels(); if (app.sim) app.sim.setGains(app.P, app.I, app.D); save(); explain(true); };
     ["p", "i", "d"].forEach((id) => $(id).oninput = onGain);
     $("tv").oninput = () => { app.vUser = +$("tv").value; labels(); if (app.sim) app.sim.setTarget(app.vUser); save(); drawProf(); };
     $("share").onclick = () => {
@@ -542,7 +619,7 @@
     const q = new URLSearchParams(location.search);
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
     ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
-    if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block"; }
+    if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block"; }
   }
   function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2200); }
   init();
