@@ -58,7 +58,18 @@
   .expl .vi{display:block}
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
+  #envToggle,#tabbar{display:none}
+  #tabbar{position:sticky;top:0;z-index:5;background:var(--bg);gap:4px;padding:6px 0}
+  #tabbar button{flex:1;padding:9px 4px;font-size:14px;background:#1d3a5a}
+  #tabbar button.on{background:var(--amber);color:#10203a;font-weight:800}
   @media (max-width:640px){ .grid{grid-template-columns:1fr} h1{font-size:18px} .big{font-size:26px}
+    .wrap{padding:8px 12px 20px} .tag{display:none} .wrap>.vi:first-of-type{display:none}
+    #envToggle{display:flex;width:100%;margin-top:6px} #envBox{display:none} body.envOpen #envBox{display:block}
+    .main{display:flex;flex-direction:column}
+    #stage{order:1} #ctrl{order:2} #tabbar{order:3;display:flex} #gridWrap{order:4;margin-top:0} #pane-explain{order:5;margin-top:0!important} #pane-prof{order:6}
+    .pane{display:none}
+    body[data-tab=think] #pane-think, body[data-tab=set] #pane-set, body[data-tab=explain] #pane-explain, body[data-tab=prof] #pane-prof{display:block}
+    .hideM{display:none} #ctrl .row{margin:6px 0;gap:6px} #ctrl button{padding:8px 10px} button.go{padding:8px 14px} #msg{flex-basis:100%}
     #coach{position:static;transform:none;max-width:100%;margin-top:6px;min-height:62px;display:block;font-size:14px} #coach.idle{background:rgba(255,255,255,.12);color:var(--mute)} }
 </style>
 </head>
@@ -67,19 +78,25 @@
   <h1>控制實驗室：車速 PID <span class="tag">製作中・第一階段</span></h1>
   <div class="vi">Phòng thí nghiệm điều khiển: PID tốc độ (đang làm, giai đoạn 1)</div>
 
-  <div class="lbl2" style="margin-top:8px">選一個環境 · Chọn môi trường：</div>
-  <div class="envs" id="envs"></div>
-  <div class="row">
-    <button id="share">分享這組設定</button>
-    <input id="shareBox" readonly>
+  <button id="envToggle" class="env"><span class="ic" id="envIc">🚗</span><span id="envName">選一個環境</span><span style="margin-left:auto">▾</span></button>
+  <div id="envBox">
+    <div class="lbl2" style="margin-top:8px">選一個環境 · Chọn môi trường：</div>
+    <div class="envs" id="envs"></div>
+    <div class="row">
+      <button id="share">分享這組設定</button>
+      <input id="shareBox" readonly>
+    </div>
   </div>
 
-  <div class="stage">
+  <div class="main">
+
+  <div class="stage" id="stage">
     <canvas id="map" height="320"></canvas>
     <div id="coach"></div>
   </div>
-  <canvas id="prof" height="230" style="margin-top:8px;background:var(--panel);border:1px solid var(--line)"></canvas>
+  <div class="pane" id="pane-prof"><canvas id="prof" height="230" style="margin-top:8px;background:var(--panel);border:1px solid var(--line)"></canvas></div>
 
+  <div id="ctrl">
   <div class="row">
     <button id="go" class="go">開車 ▶</button>
     <button id="slow">慢動作</button>
@@ -87,15 +104,19 @@
     <span id="msg" class="lbl2"></span>
   </div>
   <div class="row" id="stepRow">
-    <span class="lbl2"><b style="color:var(--ink)">格放</b> · Xem từng khung（暫停時用）：</span>
+    <span class="lbl2 hideM"><b style="color:var(--ink)">格放</b> · Xem từng khung（暫停時用）：</span>
     <button id="prev">◀ 上一格</button>
     <button id="next">下一格 ▶</button>
     <span class="seg" title="每格多久"><button data-st="0.1" class="on">0.1 秒</button><button data-st="0.5">0.5 秒</button><button data-st="1">1 秒</button></span>
     <span id="clock" class="lbl2"></span>
   </div>
+  </div>
+  <div id="tabbar">
+    <button data-tab="think" class="on">量比修</button><button data-tab="explain">說明</button><button data-tab="set">設定</button><button data-tab="prof">路線圖</button>
+  </div>
 
-  <div class="grid">
-    <div class="card think">
+  <div class="grid" id="gridWrap">
+    <div class="card think pane" id="pane-think">
       <h3>控制器在想什麼 <span class="vi">Bộ điều khiển đang nghĩ gì</span></h3>
       <div class="r"><span class="k">量 đo</span><span>車速 <b class="big" id="vNow">0</b> km/h</span><span class="num" id="vRef">目標 –</span></div>
       <div class="r"><span class="k">比 so</span><span id="eTxt">–</span><span></span></div>
@@ -110,7 +131,7 @@
       <div class="vi" id="rTxt" style="margin-top:2px"></div>
       <div class="vi" style="margin-top:6px">長條往右＝踩油門，往左＝踩煞車；長條踩到 50% 就滿格。阻力＝風＋輪胎＋坡，要踩這麼多才撐得住。<br>Sang phải = đạp ga, sang trái = đạp phanh. Lực cản = gió + lốp + dốc.</div>
     </div>
-    <div class="card">
+    <div class="card pane" id="pane-set">
       <h3>設定 <span class="vi">Cài đặt</span></h3>
       <div class="sl"><div class="lbl"><span>目標車速 <span class="vi">tốc độ mục tiêu</span></span><b id="tvV"></b></div><input id="tv" type="range" min="20" max="120" step="5"></div>
       <div class="sl"><div class="lbl"><span class="pc"><b>P</b> 看「現在差多少」 <span class="vi">nhìn lệch hiện tại</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
@@ -119,9 +140,10 @@
       <div class="vi">開車中也可以拉，馬上生效。方向盤這一階段自動跟著路走。<br>Có thể kéo ngay khi xe chạy. Giai đoạn này vô lăng tự bám theo đường.</div>
     </div>
   </div>
-  <div class="card" style="margin-top:10px">
+  <div class="card pane" id="pane-explain" style="margin-top:10px">
     <h3>現在發生什麼事：一項一項看 <span class="vi">Chuyện gì đang xảy ra</span></h3>
     <div id="explain" class="expl"></div>
+  </div>
   </div>
   <div class="vi" style="margin-top:10px">示意：簡化的車輛模型（1500 kg），和第 14 週投影片用的是同一個；不是某一台真車的數據。<br>Minh họa bằng mô hình xe đơn giản, giống mô hình trong slide tuần 14.</div>
 </div>
@@ -456,7 +478,7 @@
   // ───────── 畫面：俯視地圖
   let MW = 800, MH = 320, PW = 800, PH = 230;
   function fit(c, h) { const dpr = window.devicePixelRatio || 1, w = c.clientWidth; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); return w; }
-  function resize() { MH = $("map").clientWidth < 520 ? 260 : 320; MW = fit($("map"), MH); PW = fit($("prof"), 230); drawAll(); }
+  function resize() { MH = $("map").clientWidth < 520 ? 230 : 320; MW = fit($("map"), MH); if ($("prof").clientWidth > 0) PW = fit($("prof"), 230); drawAll(); }
   function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
   function drawMap() {
@@ -529,7 +551,7 @@
   function drawProf() {
     const c = $("prof").getContext("2d"), W = PW, H = PH, road = app.road;
     c.clearRect(0, 0, W, H);
-    if (!road || road.len <= 0) return;
+    if (!road || road.len <= 0 || W <= 0) return;
     const L = 44, R = 10, T1 = 18, B1 = 78, T2 = 102, B2 = H - 22;
     const X = (s) => L + (W - L - R) * s / road.len;
     let h1 = 1e9, h2 = -1e9; for (let i = 0; i < road.arr.h.length; i += 4) { h1 = Math.min(h1, road.arr.h[i]); h2 = Math.max(h2, road.arr.h[i]); }
@@ -574,9 +596,19 @@
     requestAnimationFrame(frame);
   }
 
+  // ───────── 手機分頁
+  const isPhone = () => window.innerWidth <= 640;
+  function setTab(t) {
+    document.body.dataset.tab = t;
+    document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    if (t === "prof") { PW = fit($("prof"), 230); drawProf(); }
+    if (t === "explain") explain(true);
+  }
+
   // ───────── 輸入
   function syncInputs() {
-    document.querySelectorAll(".env").forEach((b) => b.classList.toggle("on", b.dataset.k === app.preset));
+    document.querySelectorAll(".env[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === app.preset));
+    const pr = LM.PRESETS[app.preset]; $("envIc").textContent = pr ? pr.icon : "🔗"; $("envName").textContent = pr ? pr.zh : "分享來的設定";
     $("tv").value = app.vUser; $("p").value = app.P; $("i").value = app.I; $("d").value = app.D;
     $("tv").disabled = isSlide();
     labels();
@@ -591,16 +623,19 @@
     for (const [k, p] of Object.entries(LM.PRESETS)) {
       const b = document.createElement("button"); b.className = "env"; b.dataset.k = k;
       b.innerHTML = `<span class="ic">${p.icon || "🚗"}</span><span>${p.zh}<small>${p.vi}</small></span>`;
-      b.onclick = () => applyPreset(k); box.appendChild(b);
+      b.onclick = () => { applyPreset(k); document.body.classList.remove("envOpen"); }; box.appendChild(b);
     }
     $("go").onclick = () => {
       if (!app.sim) return;
-      if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; explain(true); stepButtons(); $("msg").textContent = "暫停中：可以用「上一格、下一格」一格一格看。 · Đang dừng: xem từng khung."; return; }
+      if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; explain(true); stepButtons(); if (isPhone()) setTab("explain"); $("msg").textContent = "暫停中：可以用「上一格、下一格」一格一格看。 · Đang dừng: xem từng khung."; return; }
       if (app.sim.state.done) newRun();
-      app.running = true; $("go").textContent = "暫停 ⏸"; $("msg").textContent = ""; stepButtons(); app.lastReal = performance.now(); requestAnimationFrame(frame);
+      app.running = true; $("go").textContent = "暫停 ⏸"; $("msg").textContent = ""; stepButtons(); if (isPhone() && document.body.dataset.tab === "explain") setTab("think"); app.lastReal = performance.now(); requestAnimationFrame(frame);
     };
-    $("prev").onclick = () => { stepBy(-1); stepButtons(); };
-    $("next").onclick = () => { stepBy(1); stepButtons(); };
+    $("envToggle").onclick = () => document.body.classList.toggle("envOpen");
+    document.querySelectorAll("#tabbar button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+    setTab("think");
+    $("prev").onclick = () => { stepBy(-1); stepButtons(); if (isPhone()) setTab("explain"); };
+    $("next").onclick = () => { stepBy(1); stepButtons(); if (isPhone()) setTab("explain"); };
     document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { app.stepSize = +b.dataset.st; document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("on", x === b)); });
     $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; $("slow").textContent = app.timeScale === 3 ? "慢動作" : "正常速度"; };
     $("reset").onclick = () => newRun();
