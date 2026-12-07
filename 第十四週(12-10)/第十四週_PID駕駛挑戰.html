@@ -3,303 +3,554 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PID 駕駛挑戰（雛形）</title>
+<title>控制實驗室：車速 PID</title>
 <style>
-  :root{
-    --bg:#0f1b2d; --panel:#16263d; --ink:#eef3f8; --mute:#9fb3c8; --line:#2b4363;
-    --teal:#2bb3a3; --amber:#f2b134; --red:#e5534b; --green:#4cc38a; --blue:#6aa9ff;
-  }
+  :root{ --bg:#0f1b2d; --panel:#16263d; --ink:#eef3f8; --mute:#9fb3c8; --line:#2b4363;
+    --amber:#f2b134; --red:#e5534b; --green:#4cc38a; --blue:#6aa9ff; --teal:#2bb3a3; --purple:#b48cff; }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:"Inter","Segoe UI",Roboto,Helvetica,Arial,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;}
-  .wrap{max-width:920px;margin:0 auto;padding:12px 16px 28px}
-  h1{font-size:20px;margin:4px 0 2px}
-  .vi{color:var(--mute);font-size:13px}
-  .mission{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px;line-height:1.5}
-  .mission b{color:var(--amber)}
-  canvas{display:block;width:100%;border-radius:10px;background:#87c4ee}
-  .hud{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:10px}
+    font-family:"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
+  .wrap{max-width:980px;margin:0 auto;padding:10px 16px 28px}
+  h1{font-size:20px;margin:4px 0 0}
+  .vi{color:var(--mute);font-size:12.5px}
+  .tag{display:inline-block;font-size:12px;background:#2b4363;border-radius:6px;padding:1px 7px;margin-left:6px;color:var(--amber);vertical-align:middle}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  select,button{font:inherit;font-size:14px;border-radius:9px;border:0;padding:8px 12px;cursor:pointer}
+  select{background:#22344f;color:var(--ink);max-width:100%}
+  button{background:#2b4363;color:var(--ink);font-weight:600}
+  button.go{background:var(--amber);color:#10203a;font-weight:800;font-size:16px;padding:9px 20px}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .blk{background:#1d3a5a}
+  .seg{display:inline-flex;border-radius:9px;overflow:hidden;border:1px solid var(--line)}
+  .seg button{border-radius:0;background:transparent;padding:6px 10px;font-weight:500}
+  .seg button.on{background:var(--teal);color:#06231f;font-weight:700}
+  .lbl2{font-size:12.5px;color:var(--mute)}
+  .stage{position:relative}
+  canvas{display:block;width:100%;border-radius:10px}
+  #coach{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;background:rgba(255,255,255,.96);color:#10203a;
+    border-radius:12px;padding:8px 14px;font-size:15px;line-height:1.45;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;text-align:left}
+  #coach .vi{color:#4a5d73}
+  #coach b{color:#c0392b}
+  .grid{display:grid;grid-template-columns:1.15fr 1fr;gap:10px;margin-top:10px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-  .speed{font-size:40px;font-weight:700;line-height:1}
-  .speed small{font-size:15px;color:var(--mute);font-weight:400}
-  .bar{height:16px;border-radius:8px;background:#0b1422;position:relative;overflow:hidden;margin:4px 0 2px}
-  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:8px}
-  .lbl{display:flex;justify-content:space-between;font-size:13px}
-  .ctrl{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-  .slider{flex:1 1 280px}
+  .card h3{margin:0 0 6px;font-size:15px}
+  .think{font-size:14px}
+  .think .r{display:grid;grid-template-columns:5.2em 1fr 4.8em;gap:6px;align-items:center;margin:5px 0}
+  .think .k{font-weight:700}
+  .bar{height:14px;background:#0b1422;border-radius:7px;position:relative;overflow:hidden}
+  .bar .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#3b5577}
+  .bar i{position:absolute;top:0;bottom:0;border-radius:7px}
+  .num{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+  .big{font-size:30px;font-weight:800;line-height:1}
+  .sl{margin:8px 0}
+  .sl .lbl{display:flex;justify-content:space-between;font-size:13.5px;gap:8px}
   input[type=range]{width:100%;accent-color:var(--amber)}
-  button{font:inherit;font-size:15px;border:0;border-radius:9px;padding:9px 16px;cursor:pointer;color:#10203a;background:var(--amber);font-weight:700}
-  button.ghost{background:#2b4363;color:var(--ink)}
-  #result{position:fixed;inset:0;background:rgba(5,10,20,.72);display:none;align-items:center;justify-content:center;padding:16px}
-  #result .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:440px;width:100%;padding:18px}
-  .stars{font-size:36px;letter-spacing:4px;margin:4px 0 8px}
-  .stat{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0;font-size:14px}
-  .hint{margin-top:10px;font-size:14px;line-height:1.5;color:var(--amber)}
-  .tag{display:inline-block;font-size:12px;background:#2b4363;border-radius:6px;padding:1px 7px;margin-left:6px;color:var(--mute)}
-  @media (max-width:600px){ .hud{grid-template-columns:1fr} .speed{font-size:32px} h1{font-size:18px} .slider{flex-basis:100%} }
+  .pc{color:var(--amber)} .ic{color:var(--purple)} .dc{color:var(--teal)}
+  #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
+  #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
+  @media (max-width:640px){ .grid{grid-template-columns:1fr} h1{font-size:18px} .big{font-size:26px} }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>第 2 關：請 P 幫忙開車 <span class="tag">雛形</span></h1>
-  <div class="vi">Màn 2: Nhờ P lái giúp</div>
-  <div class="mission">
-    <b>任務：</b>從 75.6 公里加速到 <b>90 公里</b>，前面有一段上坡。平路和上坡都要穩，乘客的咖啡不能灑，也不能超過 93 被測速照相。<br>
-    <span class="vi">Nhiệm vụ: tăng từ 75,6 lên 90 km/h, phía trước có dốc. Phải giữ ổn định, cà phê không được đổ, không vượt 93 km/h kẻo bị bắn tốc độ.</span>
+  <h1>控制實驗室：車速 PID <span class="tag">製作中・第一階段</span></h1>
+  <div class="vi">Phòng thí nghiệm điều khiển: PID tốc độ (đang làm, giai đoạn 1)</div>
+
+  <div class="row">
+    <select id="preset"></select>
+    <button id="share">分享這組設定</button>
+    <input id="shareBox" readonly>
   </div>
 
-  <canvas id="road" height="300"></canvas>
+  <div class="row">
+    <span class="lbl2">蓋路 · Xây đường：</span>
+    <button class="blk" data-b="S">直線</button>
+    <button class="blk" data-b="L">左彎</button>
+    <button class="blk" data-b="R">右彎</button>
+    <button class="blk" data-b="U">上坡</button>
+    <button class="blk" data-b="D">下坡</button>
+    <span class="seg" title="彎道"><button data-c="soft" class="on">緩彎</button><button data-c="sharp">急彎</button></span>
+    <span class="seg" title="坡度"><button data-g="3" class="on">3%</button><button data-g="6">6%</button></span>
+    <button id="undo">復原</button>
+    <button id="clear">清除</button>
+  </div>
 
-  <div class="hud">
-    <div class="card">
-      <div class="speed"><span id="spd">75.6</span> <small>km/h ／ 目標 90</small></div>
-      <div class="lbl" style="margin-top:8px"><span id="pLbl">P 往前推 <span class="vi">P đẩy tới</span></span><span id="pN">0 N</span></div>
-      <div class="bar"><i id="pBar" style="background:var(--amber);width:0"></i></div>
-      <div class="lbl"><span>阻力往後拉（風、輪胎、坡）<span class="vi">lực cản</span></span><span id="rN">0 N</span></div>
-      <div class="bar"><i id="rBar" style="background:var(--blue);width:0"></i></div>
-      <div class="lbl" style="margin-top:6px"><span>☕ 咖啡還剩</span><span id="cup">100%</span></div>
-      <div class="lbl"><span>📸 罰單</span><span id="tix">0</span></div>
-      <div class="lbl"><span>📢 被叭</span><span id="honk">0</span></div>
+  <div class="stage">
+    <canvas id="map" height="320"></canvas>
+    <div id="coach"></div>
+  </div>
+  <canvas id="prof" height="230" style="margin-top:8px;background:var(--panel);border:1px solid var(--line)"></canvas>
+
+  <div class="row">
+    <button id="go" class="go">開車 ▶</button>
+    <button id="slow">慢動作</button>
+    <button id="reset">重來</button>
+    <span id="msg" class="lbl2"></span>
+  </div>
+
+  <div class="grid">
+    <div class="card think">
+      <h3>控制器在想什麼 <span class="vi">Bộ điều khiển đang nghĩ gì</span></h3>
+      <div class="r"><span class="k">量 đo</span><span>車速 <b class="big" id="vNow">0</b> km/h</span><span class="num" id="vRef">目標 –</span></div>
+      <div class="r"><span class="k">比 so</span><span id="eTxt">–</span><span></span></div>
+      <div class="r"><span class="k pc">P 現在</span><div class="bar"><span class="mid"></span><i id="bP"></i></div><span class="num" id="nP">0%</span></div>
+      <div class="r"><span class="k ic">I 存錢筒</span><div class="bar"><span class="mid"></span><i id="bI"></i></div><span class="num" id="nI">0%</span></div>
+      <div class="r"><span class="k dc">D 變多快</span><div class="bar"><span class="mid"></span><i id="bD"></i></div><span class="num" id="nD">0%</span></div>
+      <div class="r"><span class="k">合起來</span><div class="bar"><span class="mid"></span><i id="bU"></i></div><span class="num" id="nU">0%</span></div>
+      <div class="r"><span class="k">阻力</span><div class="bar"><span class="mid"></span><i id="bR"></i></div><span class="num" id="nR">0%</span></div>
+      <div class="vi" id="rTxt" style="margin-top:2px"></div>
+      <div class="vi" style="margin-top:6px">長條往右＝踩油門，往左＝踩煞車；長條踩到 50% 就滿格。阻力＝風＋輪胎＋坡，要踩這麼多才撐得住。<br>Sang phải = đạp ga, sang trái = đạp phanh. Lực cản = gió + lốp + dốc.</div>
     </div>
     <div class="card">
-      <canvas id="chart" height="190" style="background:transparent"></canvas>
+      <h3>設定 <span class="vi">Cài đặt</span></h3>
+      <div class="sl"><div class="lbl"><span>目標車速 <span class="vi">tốc độ mục tiêu</span></span><b id="tvV"></b></div><input id="tv" type="range" min="20" max="120" step="5"></div>
+      <div class="sl"><div class="lbl"><span class="pc"><b>P</b> 看「現在差多少」 <span class="vi">nhìn lệch hiện tại</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
+      <div class="sl"><div class="lbl"><span class="ic"><b>I</b> 把差「存起來」 <span class="vi">cộng dồn lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"></div>
+      <div class="sl"><div class="lbl"><span class="dc"><b>D</b> 看差「變多快」 <span class="vi">nhìn lệch đổi nhanh cỡ nào</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
+      <div class="vi">開車中也可以拉，馬上生效。方向盤這一階段自動跟著路走。<br>Có thể kéo ngay khi xe chạy. Giai đoạn này vô lăng tự bám theo đường.</div>
     </div>
   </div>
-
-  <div class="ctrl">
-    <div class="slider">
-      <div class="lbl"><span><b>P 的份量</b>：差 1 公里，多推多少力 <span class="vi">Mức P: lệch 1 km/h thì đẩy thêm bao nhiêu</span></span><span id="pv"></span></div>
-      <input id="p" type="range" min="0.2" max="12" step="0.1" value="2">
-    </div>
-    <button id="go">開車 ▶</button>
-    <button id="slow" class="ghost">慢動作</button>
-  </div>
-  <div class="vi" style="margin-top:6px">開車中也可以拉旋鈕，馬上看到變化。<br>Có thể kéo núm ngay khi xe đang chạy.</div>
+  <div class="vi" style="margin-top:10px">示意：簡化的車輛模型（1500 kg），和第 14 週投影片用的是同一個；不是某一台真車的數據。<br>Minh họa bằng mô hình xe đơn giản, giống mô hình trong slide tuần 14.</div>
 </div>
+<div id="toast"></div>
+<script>// 控制實驗室：模型（路線、規劃速度、車速 PID 模擬、分享編碼）。純函式，node 與瀏覽器共用。
+// 車速核心逐行照 src/sim14.py 的 sim_speed() 與 pid()，數字和第 14 週投影片一致。
+(function (root) {
+  "use strict";
+  const G = 9.81, M_CAR = 1500, C_AIR = 0.42, F_ROLL = 0.012 * M_CAR * G, KMH = 3.6;
+  const DT = 0.01, DELAY = 0.25, TAU = 0.3, FMAX = 5000, FMIN = -6000, IMAX = 4000, IZONE = 2.0;
+  const STRAIGHT = 100, SLOPE_LEN = 200, RAMP = 30, DECEL = 1.5, ACCEL = 1.0;
+  const CURVE = { soft: { r: 60, lim: 50 }, sharp: { r: 20, lim: 30 } };
+  const TYPES = { S: 1, L: 1, R: 1, U: 1, D: 1 };
 
-<div id="result"><div class="box">
-  <div style="font-size:18px;font-weight:700" id="rTitle">到站了！</div>
-  <div class="stars" id="rStars">★☆☆</div>
-  <div id="rStats"></div>
-  <div class="hint" id="rHint"></div>
-  <div style="margin-top:14px;display:flex;gap:10px"><button id="again">再試一次</button></div>
-</div></div>
-
-<script>
-// ───────── 車輛模型：和第 14 週投影片的 sim14.py 相同（1500 kg、空氣阻力 0.42·v²、滾動阻力、坡度、0.25 s 延遲＋0.3 s 一階）
-const G=9.81, M=1500, CA=0.42, FR=0.012*M*G, VREF=25, HILL=950, RAMP=30, GRADE=0.03, END=1950;
-const KMH=3.6, DT=0.01, DELAY_N=25, TAU=0.3, FMAX=5000, FMIN=-6000;
-const SLOSH_W=2*Math.PI*0.9, SLOSH_Z=0.15, SPILL_DEG=8;
-
-const $=id=>document.getElementById(id);
-const FF='"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-const road=$("road"), rctx=road.getContext("2d"), chart=$("chart"), cctx=chart.getContext("2d");
-let S, running=false, timeScale=3, last=0;
-
-function grade(s){ return GRADE*Math.min(1,Math.max(0,(s-HILL)/RAMP)); }
-function height(s){ // 路面高度（公尺）；坡度是真的 3%，畫面上會放大
-  if(s<=HILL) return 0;
-  if(s<=HILL+RAMP){ const x=s-HILL; return GRADE*x*x/(2*RAMP); }
-  return GRADE*RAMP/2 + GRADE*(s-HILL-RAMP);
-}
-function reset(){
-  const v=21;
-  S={t:0,s:0,v,Fa:FR+CA*v*v,buf:Array(DELAY_N).fill(FR+CA*v*v),a:0,u:0,res:FR+CA*v*v,
-     phi:0,dphi:0,cup:100,spilling:false,tix:0,tixCool:0,flash:0,honk:0,honkT:0,honkShow:0,lowT:0,
-     hist:[],vmax:v*KMH,errFlat:[],errHill:[],done:false};
-  updateHUD(); draw(); drawChart();
-}
-function kp(){ return parseFloat($("p").value)*1000; } // 和 sim14.py 一樣：N per (m/s)；滑桿 0.8 ＝ 投影片的 P800
-function step(){
-  const e=VREF-S.v;
-  let u=kp()*e; u=Math.min(Math.max(u,FMIN),FMAX);
-  S.buf.push(u); const ud=S.buf.shift();
-  S.Fa+=(ud-S.Fa)*DT/TAU;
-  const g=grade(S.s), th=Math.atan(g);
-  S.res=CA*S.v*S.v+FR+M*G*Math.sin(th);
-  const a=(S.Fa-S.res)/M;
-  S.v+=a*DT; S.s+=S.v*DT; S.t+=DT; S.a=a; S.u=u;
-  // 咖啡：杯子裡的液面像一個單擺，跟著加速度晃；偏離平衡太多就灑
-  const eq=Math.atan(a/G), dd=-SLOSH_W*SLOSH_W*(S.phi-eq)-2*SLOSH_Z*SLOSH_W*S.dphi;
-  S.dphi+=dd*DT; S.phi+=S.dphi*DT;
-  const sl=Math.abs(S.phi-eq)*180/Math.PI;
-  S.spilling = sl>SPILL_DEG && S.cup>0;
-  if(S.spilling) S.cup=Math.max(0,S.cup-(sl-SPILL_DEG)*1.6*DT);
-  // 測速照相
-  const kmh=S.v*KMH; S.vmax=Math.max(S.vmax,kmh);
-  S.tixCool=Math.max(0,S.tixCool-DT);
-  if(kmh>93 && S.tixCool===0){ S.tix++; S.flash=1; S.tixCool=4; }
-  // 太慢：起步 12 秒後還差 1.5 公里以上，連續 3 秒就被叭
-  if(S.t>12 && e*KMH>1.5){ S.lowT+=DT; if(S.lowT>3){ S.honk++; S.honkShow=1.2; S.lowT=0; } } else S.lowT=0;
-  // 計分用：平路後段、上坡後段的誤差
-  if(S.s>500 && S.s<HILL-50) S.errFlat.push(Math.abs(e*KMH));
-  if(S.s>HILL+400) S.errHill.push(Math.abs(e*KMH));
-  if(Math.round(S.t/DT)%10===0) S.hist.push([S.t,kmh]);
-  if(S.s>=END){ S.done=true; }
-}
-
-// ───────── 畫道路
-const PXM=8; // 每公尺幾個像素
-function fitCanvas(c,h){
-  const dpr=window.devicePixelRatio||1, w=c.clientWidth;
-  c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); c.getContext("2d").setTransform(dpr,0,0,dpr,0,0);
-  return w;
-}
-let RW=800, RH=300, CW=400, CH=190;
-function resize(){ RH=road.clientWidth<520?240:300; RW=fitCanvas(road,RH); CW=fitCanvas(chart,190); draw(); drawChart(); }
-function rnd(i){ const x=Math.sin(i*127.1+311.7)*43758.5453; return x-Math.floor(x); }
-const VSCALE=5; // 坡度在畫面上放大 5 倍，才看得出上坡
-
-function draw(){
-  const c=rctx, W=RW, H=RH, carX=W*0.36, baseY=H*0.68;
-  const camY=height(S.s)*PXM*VSCALE;
-  const sx=s=>carX+(s-S.s)*PXM, sy=s=>baseY-height(s)*PXM*VSCALE+camY;
-  // 天空
-  let g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,"#7ec3f0"); g.addColorStop(1,"#cfe9fb"); c.fillStyle=g; c.fillRect(0,0,W,H);
-  // 遠山（視差 0.1）
-  c.fillStyle="#9bbfd6";
-  c.beginPath(); c.moveTo(0,H);
-  for(let x=0;x<=W;x+=8){ const wx=(x+S.s*PXM*0.1)/90; c.lineTo(x,H*0.42-18*Math.sin(wx)-10*Math.sin(wx*2.7)+camY*0.15); }
-  c.lineTo(W,H); c.fill();
-  // 中景：樹和房子（視差 0.5）
-  const par=0.5, start=Math.floor((S.s*par-carX/PXM)/14)-1;
-  for(let i=start;i<start+W/(14*PXM)+3;i++){
-    const wx=i*14, x=carX+(wx-S.s*par)*PXM, y=baseY-20+camY*0.5, r=rnd(i);
-    if(r<0.55){ c.fillStyle="#3f8f5a"; c.beginPath(); c.arc(x,y-26-r*10,12+r*6,0,7); c.fill(); c.fillStyle="#6b4b2a"; c.fillRect(x-2,y-18,4,16); }
-    else if(r<0.75){ c.fillStyle=["#f4d6a0","#e8b4a0","#c9d8e8"][i%3]; c.fillRect(x-14,y-30,28,26); c.fillStyle="#b5523b"; c.beginPath(); c.moveTo(x-17,y-30); c.lineTo(x,y-44); c.lineTo(x+17,y-30); c.fill(); }
+  // ───────── 路線
+  function segLen(b) {
+    if (b.t === "S") return b.n || STRAIGHT;
+    if (b.t === "L" || b.t === "R") return CURVE[b.v === "soft" ? "soft" : "sharp"].r * Math.PI / 2;
+    return SLOPE_LEN;
   }
-  // 地面與道路
-  const s0=S.s-carX/PXM-5, s1=S.s+(W-carX)/PXM+5;
-  c.fillStyle="#7bb661"; c.beginPath(); c.moveTo(0,H);
-  for(let s=s0;s<=s1;s+=2) c.lineTo(sx(s),sy(s)+2);
-  c.lineTo(W,H); c.fill();
-  c.strokeStyle="#4a4f57"; c.lineWidth=16; c.beginPath();
-  for(let s=s0;s<=s1;s+=2){ s===s0?c.moveTo(sx(s),sy(s)-6):c.lineTo(sx(s),sy(s)-6); } c.stroke();
-  c.strokeStyle="#f5f5f5"; c.lineWidth=2; c.setLineDash([]);
-  for(let s=Math.floor(s0/10)*10;s<s1;s+=10){ c.beginPath(); c.moveTo(sx(s),sy(s)-6); c.lineTo(sx(s+5),sy(s+5)-6); c.stroke(); }
-  // 路標：上坡、終點
-  sign(c,sx(HILL-90),sy(HILL-90),"上坡 3%","Dốc 3%","#f2b134");
-  sign(c,sx(END),sy(END),"終點","Đích","#4cc38a");
-  // 後面那台車
-  const fx=carX-62, fy=sy(S.s-7.7);
-  drawCar(c,fx,fy,"#c94a4a",0,S.s*1.0,0.85);
-  if(S.honkShow>0){ bubble(c,fx-6,fy-48,"叭！叭！","Bíp!"); }
-  // 我們的車（車身隨加速度前傾後仰）
-  const pitch=-S.a*0.035;
-  drawCar(c,carX,sy(S.s),"#3e7be0",pitch,S.s,1);
-  // 測速照相閃光
-  if(S.flash>0){ c.fillStyle=`rgba(255,255,255,${S.flash*0.75})`; c.fillRect(0,0,W,H);
-    c.font="bold 22px "+FF; c.fillStyle="#e5534b"; c.textAlign="center"; c.fillText("📸 測速照相！超過 93",W/2,H-38); c.font="14px "+FF; c.fillText("Bị bắn tốc độ!",W/2,H-18); }
-  // 車內小窗：乘客和咖啡
-  cabin(c,10,10);
-}
-function sign(c,x,y,zh,vi,col){
-  if(x<-60||x>RW+60) return;
-  c.fillStyle="#555"; c.fillRect(x-2,y-56,4,50);
-  c.fillStyle=col; c.fillRect(x-30,y-82,60,30); c.fillStyle="#1b1b1b"; c.textAlign="center";
-  c.font="bold 13px "+FF; c.fillText(zh,x,y-66); c.font="11px "+FF; c.fillText(vi,x,y-55);
-}
-function drawCar(c,x,y,col,pitch,dist,sc){
-  c.save(); c.translate(x,y-6); c.rotate(pitch); c.scale(sc,sc);
-  c.fillStyle=col; roundRect(c,-26,-30,52,22,6); c.fill();
-  c.fillStyle="#cfe6ff"; roundRect(c,-20,-27,16,9,2); c.fill(); roundRect(c,-1,-27,16,9,2); c.fill();
-  c.fillStyle="#ffe680"; c.fillRect(22,-16,4,4);
-  for(const wx of [-15,15]){
-    c.save(); c.translate(wx,-6); c.fillStyle="#1d1d1d"; c.beginPath(); c.arc(0,0,7,0,7); c.fill();
-    c.rotate(dist/0.33); c.strokeStyle="#bbb"; c.lineWidth=2; c.beginPath(); c.moveTo(-5,0); c.lineTo(5,0); c.moveTo(0,-5); c.lineTo(0,5); c.stroke(); c.restore();
+  function buildRoad(blocks, opts) {
+    opts = opts || {};
+    const segs = []; let s = 0, x = 0, y = 0, hd = 0;
+    for (const b of blocks || []) {
+      const L = segLen(b), seg = { s0: s, s1: s + L, blk: b, x0: x, y0: y, hd0: hd };
+      if (b.t === "L" || b.t === "R") {
+        const r = CURVE[b.v === "soft" ? "soft" : "sharp"].r, sg = b.t === "L" ? 1 : -1;
+        seg.r = r; seg.sg = sg; seg.lim = CURVE[b.v === "soft" ? "soft" : "sharp"].lim / KMH;
+        const dh = sg * Math.PI / 2;
+        x += r * sg * (Math.sin(hd + dh) - Math.sin(hd)); y += r * sg * (-Math.cos(hd + dh) + Math.cos(hd)); hd += dh;
+      } else {
+        if (b.t === "U" || b.t === "D") seg.g = (b.t === "U" ? 1 : -1) * (b.v === "6" ? 0.06 : 0.03);
+        x += L * Math.cos(hd); y += L * Math.sin(hd);
+      }
+      segs.push(seg); s += L;
+    }
+    const len = s, RES = 0.5, N = Math.max(1, Math.ceil(len / RES) + 1);
+    const A = { x: new Float64Array(N), y: new Float64Array(N), hd: new Float64Array(N), h: new Float64Array(N), g: new Float64Array(N), lim: new Float64Array(N) };
+    let k = 0, hh = 0;
+    for (let i = 0; i < N; i++) {
+      const si = Math.min(i * RES, len);
+      while (k < segs.length - 1 && si >= segs[k].s1) k++;
+      const sg = segs[k];
+      let px = 0, py = 0, ph = 0, gr = 0, lim = Infinity;
+      if (sg) {
+        const u = si - sg.s0;
+        if (sg.r) {
+          const a = sg.hd0 + sg.sg * u / sg.r;
+          px = sg.x0 + sg.r * sg.sg * (Math.sin(a) - Math.sin(sg.hd0)); py = sg.y0 + sg.r * sg.sg * (-Math.cos(a) + Math.cos(sg.hd0)); ph = a; lim = sg.lim;
+        } else {
+          px = sg.x0 + u * Math.cos(sg.hd0); py = sg.y0 + u * Math.sin(sg.hd0); ph = sg.hd0;
+          if (sg.g) { const Ls = sg.s1 - sg.s0; gr = opts.step ? sg.g : sg.g * Math.max(0, Math.min(1, u / RAMP, (Ls - u) / RAMP)); }
+        }
+      }
+      if (i > 0) hh += gr * RES;
+      A.x[i] = px; A.y[i] = py; A.hd[i] = ph; A.h[i] = hh; A.g[i] = gr; A.lim[i] = lim;
+    }
+    function sample(sq) {
+      const f = Math.max(0, Math.min(len, sq)) / RES, i = Math.min(N - 2, Math.floor(f)), w = Math.max(0, Math.min(1, f - i));
+      if (N < 2) return { x: 0, y: 0, hd: 0, h: 0, grade: 0, limit: Infinity };
+      const L2 = (arr) => arr[i] + (arr[i + 1] - arr[i]) * w;
+      return { x: L2(A.x), y: L2(A.y), hd: A.hd[i] + (A.hd[i + 1] - A.hd[i]) * w, h: L2(A.h), grade: sq > len ? A.g[N - 1] : A.g[w < 0.5 ? i : i + 1], limit: Math.min(A.lim[i], A.lim[i + 1]) };
+    }
+    const pts = []; for (let i = 0; i < N; i += 4) pts.push([A.x[i], A.y[i]]); if (N > 1) pts.push([A.x[N - 1], A.y[N - 1]]);
+    return { len, segs, sample, pts, arr: A, RES, step: !!opts.step };
   }
-  c.restore();
-}
-function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
-function bubble(c,x,y,zh,vi){
-  c.fillStyle="#fff"; roundRect(c,x-34,y-20,72,34,8); c.fill();
-  c.fillStyle="#c94a4a"; c.font="bold 13px "+FF; c.textAlign="center"; c.fillText(zh,x+2,y-4); c.font="11px "+FF; c.fillText(vi,x+2,y+9);
-}
-function cabin(c,x,y){
-  c.fillStyle="rgba(15,27,45,.82)"; roundRect(c,x,y,150,86,10); c.fill();
-  const mood = S.cup<60||S.spilling ? "😵" : (S.honkShow>0||S.tix>0 ? "😠" : (S.cup<90 ? "😐" : "😊"));
-  c.font="34px "+FF; c.textAlign="left"; c.fillText(mood,x+10,y+48);
-  // 杯子
-  const cx=x+105, cy=y+62, tilt=Math.max(-0.6,Math.min(0.6,(S.phi-Math.atan(S.a/G))*2.2));
-  c.save(); c.beginPath(); c.moveTo(cx-18,cy-40); c.lineTo(cx+18,cy-40); c.lineTo(cx+13,cy); c.lineTo(cx-13,cy); c.closePath(); c.clip();
-  const level=cy-4-32*(S.cup/100);
-  c.fillStyle="#7a4a24"; c.translate(cx,level); c.rotate(tilt); c.fillRect(-40,0,80,60); c.restore();
-  c.strokeStyle="#eee"; c.lineWidth=2; c.beginPath(); c.moveTo(cx-18,cy-40); c.lineTo(cx-13,cy); c.lineTo(cx+13,cy); c.lineTo(cx+18,cy-40); c.stroke();
-  c.beginPath(); c.arc(cx+19,cy-22,7,-1.3,1.3); c.stroke();
-  if(S.spilling){ c.fillStyle="#7a4a24"; for(let k=0;k<3;k++){ c.beginPath(); c.arc(cx+(tilt>0?20:-20)+k*4*(tilt>0?1:-1),cy-38+k*9+((S.t*40)%9),2.5,0,7); c.fill(); } }
-  c.fillStyle="#9fb3c8"; c.font="11px "+FF; c.fillText("乘客 · khách",x+10,y+76);
-}
 
-// ───────── 速度曲線
-function drawChart(){
-  const c=cctx, W=CW, H=190, L=34, R=8, T=10, B=24;
-  c.clearRect(0,0,W,H);
-  const x=t=>L+(W-L-R)*t/85, y=v=>T+(H-T-B)*(95-v)/(95-80);
-  c.strokeStyle="#2b4363"; c.lineWidth=1; c.fillStyle="#9fb3c8"; c.font="11px "+FF; c.textAlign="right";
-  for(const v of [80,85,90,95]){ c.beginPath(); c.moveTo(L,y(v)); c.lineTo(W-R,y(v)); c.stroke(); c.fillText(v,L-4,y(v)+4); }
-  c.textAlign="center"; for(const t of [0,20,40,60,80]) c.fillText(t+"s",x(t),H-6);
-  c.setLineDash([5,4]); c.strokeStyle="#4cc38a"; c.lineWidth=2; c.beginPath(); c.moveTo(L,y(90)); c.lineTo(W-R,y(90)); c.stroke();
-  c.strokeStyle="#e5534b"; c.lineWidth=1; c.beginPath(); c.moveTo(L,y(93)); c.lineTo(W-R,y(93)); c.stroke(); c.setLineDash([]);
-  c.fillStyle="#4cc38a"; c.textAlign="left"; c.fillText("目標 90",L+4,y(90)-4); c.fillStyle="#e5534b"; c.fillText("93 照相",L+4,y(93)-4);
-  c.strokeStyle="#f2b134"; c.lineWidth=2.5; c.beginPath();
-  S.hist.forEach(([t,v],i)=>{ const yy=y(Math.max(80,Math.min(95,v))); i?c.lineTo(x(t),yy):c.moveTo(x(t),yy); }); c.stroke();
-}
+  // ───────── 規劃：目標速度曲線（取使用者目標與前方速限的較小值，進彎前提早降、出彎後慢慢加）
+  function targetProfile(road, vUserKmh) {
+    const vu = vUserKmh / KMH;
+    if (!road || road.len <= 0) return () => vu;
+    const A = road.arr, N = A.x.length, R = road.RES, v = new Float64Array(N);
+    for (let i = 0; i < N; i++) v[i] = Math.min(vu, A.lim[i]);
+    for (let i = N - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * DECEL * R));
+    for (let i = 1; i < N; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * ACCEL * R));
+    return (s) => { const f = Math.max(0, Math.min(road.len, s)) / R, i = Math.min(N - 2, Math.floor(f)); if (N < 2) return v[0]; return v[i] + (v[i + 1] - v[i]) * (f - i); };
+  }
 
-// ───────── HUD、結果
-function updateHUD(){
-  $("spd").textContent=(S.v*KMH).toFixed(1);
-  const pN=S.u, rN=S.res;
-  $("pLbl").innerHTML = pN>=0 ? 'P 往前推 <span class="vi">P đẩy tới</span>' : 'P 往後拉（煞車）<span class="vi">P kéo lại (phanh)</span>';
-  $("pN").textContent=Math.round(Math.abs(pN))+" N"; $("rN").textContent=Math.round(rN)+" N";
-  $("pBar").style.width=Math.min(100,Math.abs(pN)/50)+"%"; $("pBar").style.background = pN>=0 ? "var(--amber)" : "var(--red)";
-  $("rBar").style.width=Math.min(100,rN/50)+"%";
-  $("cup").textContent=Math.round(S.cup)+"%"; $("tix").textContent=S.tix; $("honk").textContent=S.honk;
-  $("pv").textContent="差 1 km/h 推 "+Math.round(kp()/KMH)+" N";
-}
-const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:99;
-function finish(){
-  running=false; $("go").textContent="開車 ▶";
-  const ef=avg(S.errFlat), eh=avg(S.errHill);
-  let stars=1;
-  if(ef<1 && S.tix===0 && S.cup>=80) stars=2;
-  if(stars===2 && eh<0.2) stars=3;   // 只有 P 時做不到：上坡一定差一點
-  $("rStars").textContent="★".repeat(stars)+"☆".repeat(3-stars);
-  $("rTitle").textContent= stars>=2?"到站了，乘客還算滿意！":"到站了，可是乘客不太開心……";
-  const row=(a,b)=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`;
-  $("rStats").innerHTML = row("平路平均差 · lệch đường bằng", ef.toFixed(1)+" km/h") + row("上坡平均差 · lệch khi lên dốc", eh.toFixed(1)+" km/h")
-    + row("☕ 咖啡還剩 · cà phê còn", Math.round(S.cup)+"%") + row("📸 罰單 · vé phạt", S.tix) + row("📢 被叭 · bị bóp còi", S.honk) + row("最快 · nhanh nhất", S.vmax.toFixed(1)+" km/h");
-  let h;
-  if(S.cup<80 || S.tix>0) h="P 太大了：差一點就猛推，油門又慢半拍，車子衝過頭、一直晃。把 P 調小一點試試。<br><span class='vi'>P quá lớn: xe vượt quá và lắc. Thử giảm P.</span>";
-  else if(ef>=1) h="P 太小了：差一點只推一點點，推不過阻力，一直停在 90 下面，後面的車一直叭你。把 P 調大一點試試。<br><span class='vi'>P quá nhỏ: xe dừng dưới 90. Thử tăng P.</span>";
-  else h="很接近了！可是你看，上坡的時候還是差一點，怎麼調 P 都補不回來。只有 P，一定要有差才會推。下一關，我們請 I 來幫忙。<br><span class='vi'>Gần đạt rồi! Nhưng lên dốc vẫn thiếu một chút; chỉ có P thì phải có lệch mới đẩy. Màn sau nhờ I giúp.</span>";
-  $("rHint").innerHTML=h; $("result").style.display="flex";
-}
+  // ───────── 車速模擬（照 sim14.sim_speed＋pid）
+  function makeSim(cfg) {
+    const slide = cfg.mode === "slide";
+    const road = slide ? buildRoad(PRESETS.slide.blocks, { step: true }) : cfg.road;
+    let vUser = slide ? 90 : (cfg.vUserKmh || 90);
+    let prof = slide ? (() => 25) : targetProfile(road, vUser);
+    let kp = (cfg.P || 0) * 1000, ki = (cfg.I || 0) * 1000, kd = (cfg.D || 0) * 1000;
+    const v0 = (slide ? 75.6 : (cfg.v0Kmh != null ? cfg.v0Kmh : 0)) / KMH;
+    const v0s = slide ? 21.0 : v0;
+    const F0 = F_ROLL + C_AIR * v0s * v0s;
+    const nd = Math.round(DELAY / DT), buf = new Array(nd).fill(v0s > 0 ? F0 : 0);
+    const st = { t: 0, s: 0, v: v0s, a: 0, Fa: v0s > 0 ? F0 : 0, u: 0, uP: 0, uI: 0, uD: 0, res: { air: 0, roll: 0, grade: 0 }, vref: prof(0), e: 0, done: false };
+    let integ = 0, ePrev = null;
+    function step() {
+      const vref = prof(st.s), e = vref - st.v;
+      if (ki && Math.abs(e) < IZONE) integ = Math.max(-IMAX / ki, Math.min(IMAX / ki, integ + e * DT));
+      const d = ePrev === null ? 0 : (e - ePrev) / DT; ePrev = e;
+      const uP = kp * e, uI = ki * integ, uD = kd * d;
+      const uc = uP + uI + uD, un = Math.min(Math.max(uc, FMIN), FMAX);
+      buf.push(un); const ud = nd ? buf.shift() : un;
+      st.Fa += (ud - st.Fa) * DT / TAU;
+      const gr = road ? road.sample(st.s).grade : 0, th = Math.atan(gr);
+      const air = C_AIR * st.v * st.v, roll = st.v > 0.05 ? F_ROLL : Math.min(F_ROLL, Math.max(0, st.Fa)), grav = M_CAR * G * Math.sin(th);
+      let a = (st.Fa - air - roll - grav) / M_CAR;
+      st.v += a * DT; if (st.v < 0) { st.v = 0; a = 0; }
+      st.s += st.v * DT; st.t += DT;
+      Object.assign(st, { a, u: un, uP, uI, uD, vref, e, res: { air, roll, grade: grav } });
+      if (road && st.s >= road.len) st.done = true;
+    }
+    return {
+      state: st, road, step,
+      setGains(P, I, D) { kp = (P || 0) * 1000; const kiNew = (I || 0) * 1000; if (kiNew && ki) integ = integ * ki / kiNew; else if (!kiNew) integ = 0; ki = kiNew; kd = (D || 0) * 1000; },
+      setTarget(kmh) { if (slide) return; vUser = kmh; prof = targetProfile(road, vUser); },
+      vrefAt(s) { return prof(s); },
+    };
+  }
 
-function frame(ts){
-  if(!running) return;
-  const dtReal=Math.min(0.05,(ts-last)/1000||0); last=ts;
-  const n=Math.round(dtReal*timeScale/DT);
-  for(let k=0;k<n && !S.done;k++) step();
-  S.flash=Math.max(0,S.flash-dtReal*2); S.honkShow=Math.max(0,S.honkShow-dtReal);
-  updateHUD(); draw(); drawChart();
-  if(S.done){ finish(); return; }
-  requestAnimationFrame(frame);
-}
-$("go").onclick=()=>{
-  if(running){ running=false; $("go").textContent="繼續 ▶"; return; }
-  if(S.done) reset();
-  running=true; $("go").textContent="暫停 ⏸"; last=performance.now(); requestAnimationFrame(frame);
-};
-$("slow").onclick=()=>{ timeScale = timeScale===3?1:3; $("slow").textContent = timeScale===3?"慢動作":"正常速度"; };
-$("again").onclick=()=>{ $("result").style.display="none"; reset(); };
-$("p").oninput=()=>updateHUD();
-window.addEventListener("resize",resize);
+  // ───────── 分享編碼
+  function encodeState(obj) {
+    const json = JSON.stringify(obj);
+    const b64 = (typeof btoa === "function" ? btoa(unescape(encodeURIComponent(json))) : Buffer.from(json, "utf8").toString("base64"));
+    return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function decodeState(str) {
+    try {
+      if (!str || typeof str !== "string") return null;
+      let b = str.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "=";
+      if (!/^[A-Za-z0-9+/=]+$/.test(b)) return null;
+      const json = typeof atob === "function" ? decodeURIComponent(escape(atob(b))) : Buffer.from(b, "base64").toString("utf8");
+      const o = JSON.parse(json);
+      if (!o || !Array.isArray(o.blocks) || o.blocks.length > 80) return null;
+      for (const bl of o.blocks) if (!bl || !TYPES[bl.t]) return null;
+      for (const k of ["vUser", "P", "I", "D"]) if (o[k] != null && !Number.isFinite(o[k])) return null;
+      return o;
+    } catch (e) { return null; }
+  }
 
-// 測試用：?snap=秒數&p=份量 直接算到那一刻畫一張
-reset(); resize();
-const q=new URLSearchParams(location.search);
-if(q.has("p")) $("p").value=q.get("p");
-if(q.has("snap")){ const T=parseFloat(q.get("snap")); while(S.t<T && !S.done) step(); if(q.has("flash")) S.flash=1; updateHUD(); draw(); drawChart(); if(S.done) finish(); }
+  // ───────── 內建情境
+  const S = { t: "S" };
+  const PRESETS = {
+    slide: { zh: "投影片情境：平路接 3% 上坡（75.6 → 90）", vi: "Như slide: đường bằng rồi dốc 3%", mode: "slide", vUser: 90, v0: 75.6, P: 0.8, I: 0, D: 0,
+      blocks: [S, S, S, S, S, S, S, S, S, { t: "S", n: 50 }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }, { t: "U", v: "3" }] },
+    mountain: { zh: "山路：連續上下坡", vi: "Đường núi: lên xuống liên tục", vUser: 70, v0: 50, P: 2, I: 0.5, D: 0.5,
+      blocks: [S, { t: "L", v: "soft" }, { t: "U", v: "3" }, { t: "U", v: "6" }, { t: "R", v: "soft" }, { t: "D", v: "6" }, { t: "D", v: "3" }, S, { t: "U", v: "6" }, { t: "D", v: "6" }, S] },
+    city: { zh: "市區：幾個急彎", vi: "Nội thành: vài khúc cua gắt", vUser: 50, v0: 30, P: 2, I: 0.5, D: 0.5,
+      blocks: [S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S] },
+    hairpin: { zh: "髮夾彎：下坡接急彎", vi: "Cua tay áo: xuống dốc rồi cua gắt", vUser: 60, v0: 40, P: 2, I: 0.5, D: 0.5,
+      blocks: [S, { t: "D", v: "6" }, { t: "L", v: "sharp" }, { t: "L", v: "sharp" }, { t: "U", v: "6" }, S] },
+    highway: { zh: "高速公路：長直線＋緩彎", vi: "Cao tốc: đường thẳng dài, cua nhẹ", vUser: 100, v0: 80, P: 2, I: 0.5, D: 0.5,
+      blocks: [S, S, S, { t: "L", v: "soft" }, S, S, S, { t: "R", v: "soft" }, S, S, S] },
+  };
+
+  const api = { buildRoad, targetProfile, makeSim, encodeState, decodeState, PRESETS, CONST: { G, M_CAR, C_AIR, F_ROLL, KMH, DT, FMAX, FMIN, CURVE } };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LabModel = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>// 控制實驗室：畫面與互動（第一階段：蓋路、車速 PID、即時回饋；方向盤完美跟線）
+(function () {
+  "use strict";
+  const LM = window.LabModel, C = LM.CONST, KMH = C.KMH;
+  const FF = '"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const $ = (id) => document.getElementById(id);
+  const SLOSH_W = 2 * Math.PI * 0.9, SLOSH_Z = 0.15, SPILL = 8;
+
+  // ───────── 狀態
+  const app = { preset: "slide", blocks: [], vUser: 90, P: 0.8, I: 0, D: 0, curve: "soft", grade: "3",
+    running: false, timeScale: 3, sim: null, road: null, trace: [], runs: [], cup: 100, phi: 0, dphi: 0, spilling: false,
+    coachDone: {}, coachT: 0, flags: {}, lastReal: 0 };
+
+  function loadInitial() {
+    const h = location.hash.startsWith("#s=") ? LM.decodeState(location.hash.slice(3)) : null;
+    if (h) { Object.assign(app, { blocks: h.blocks, vUser: h.vUser || 60, P: h.P || 0, I: h.I || 0, D: h.D || 0, preset: LM.PRESETS[h.preset] ? h.preset : "custom" }); return; }
+    try { const s = JSON.parse(localStorage.getItem("w14lab") || "null"); const o = s && LM.decodeState(LM.encodeState(s)); if (o) { Object.assign(app, { blocks: o.blocks, vUser: o.vUser || 60, P: o.P || 0, I: o.I || 0, D: o.D || 0, preset: o.preset || "custom" }); return; } } catch (e) {}
+    applyPreset("slide", true);
+  }
+  function save() { try { localStorage.setItem("w14lab", JSON.stringify(curState())); } catch (e) {} }
+  function curState() { return { blocks: app.blocks, vUser: app.vUser, P: app.P, I: app.I, D: app.D, preset: app.preset }; }
+  function isSlide() { return app.preset === "slide"; }
+  function applyPreset(k, quiet) {
+    const p = LM.PRESETS[k]; if (!p) return;
+    app.preset = k; app.blocks = p.blocks.map((b) => Object.assign({}, b)); app.vUser = p.vUser; app.P = p.P; app.I = p.I; app.D = p.D;
+    if (!quiet) { app.runs = []; syncInputs(); newRun(); }
+  }
+
+  // ───────── 一趟
+  function newRun() {
+    app.running = false; $("go").textContent = "開車 ▶";
+    if (app.trace.length > 20) { app.runs.unshift({ pts: app.trace, label: `P ${app.P} I ${app.I} D ${app.D}` }); app.runs = app.runs.slice(0, 3); }
+    app.road = LM.buildRoad(app.blocks, isSlide() ? { step: true } : {});
+    const v0 = isSlide() ? 75.6 : (LM.PRESETS[app.preset] ? LM.PRESETS[app.preset].v0 : Math.min(30, app.vUser));
+    app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: app.P, I: app.I, D: app.D }) : null;
+    app.trace = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
+    $("go").disabled = !app.sim; $("msg").textContent = app.sim ? "" : "先蓋路：按上面的「直線」「左彎」…一段一段接起來。 · Hãy xây đường trước.";
+    save(); drawAll(); updatePanel();
+  }
+
+  // ───────── 每 0.01 秒
+  function tick() {
+    const sim = app.sim; if (!sim || sim.state.done) return;
+    sim.step();
+    const st = sim.state, G = C.G;
+    const eq = Math.atan(st.a / G), dd = -SLOSH_W * SLOSH_W * (app.phi - eq) - 2 * SLOSH_Z * SLOSH_W * app.dphi;
+    app.dphi += dd * C.DT; app.phi += app.dphi * C.DT;
+    const sl = Math.abs(app.phi - eq) * 180 / Math.PI;
+    app.spilling = sl > SPILL && app.cup > 0; if (app.spilling) app.cup = Math.max(0, app.cup - (sl - SPILL) * 1.6 * C.DT);
+    if (Math.round(st.t / C.DT) % 10 === 0) app.trace.push([st.s, st.v * KMH, st.vref * KMH]);
+    coachCheck(st);
+  }
+
+  // ───────── 教練提示（每趟每種一次）
+  const TIPS = {
+    reached: ["到目標了，差是 0，<b>P 不推了</b>……可是風還在拉！", "Tới mục tiêu rồi, lệch bằng 0 nên P không đẩy nữa… nhưng gió vẫn kéo lại!"],
+    stuck: ["<b>P 推的＝阻力</b>，所以卡在這裡。要推，就一定要有差。", "Lực P đẩy = lực cản, nên xe kẹt ở đây. Muốn đẩy thì phải có lệch."],
+    over: ["<b>油門慢半拍</b>：力還沒到它就一直加，等到了已經衝過頭。", "Ga chậm nửa nhịp: lực chưa tới thì cứ tăng thêm, tới nơi thì đã vượt quá."],
+    hillP: ["上坡阻力變大，<b>P 要差更多</b>才推得夠。", "Lên dốc lực cản lớn hơn, P phải lệch nhiều hơn mới đẩy đủ."],
+    hillI: ["上坡了，<b>I 會慢慢多存一點</b>，把掉的速度補回來。", "Lên dốc rồi, I sẽ cộng dồn thêm để bù lại tốc độ bị mất."],
+    iHold: ["差已經是 0，可是 <b>I 記得之前差很久</b>，還在幫忙推。", "Lệch đã bằng 0, nhưng I nhớ trước đó lệch lâu nên vẫn đẩy giúp."],
+    dBrake: ["快到了，<b>D 看到速度衝得快</b>，先往回扣。", "Sắp tới rồi, D thấy tốc độ tăng nhanh nên kéo lại trước."],
+    spill: ["加速變得太突然（<b>急動度</b>），乘客的咖啡灑了。", "Gia tốc đổi quá đột ngột (độ giật), cà phê của khách bị đổ."],
+    curve: ["前面有彎，<b>規劃把目標降到 %V 公里</b>。只看差的回授會慢半拍，要等差出現才煞。", "Phía trước có cua, kế hoạch hạ mục tiêu xuống %V km/h. Hồi tiếp chỉ nhìn lệch nên chậm nửa nhịp."],
+    down: ["下坡，重力往前推，<b>P 反過來踩煞車</b>。", "Xuống dốc, trọng lực đẩy tới, P quay sang đạp phanh."],
+  };
+  function tip(key, v) {
+    if (app.coachDone[key]) return; app.coachDone[key] = true;
+    const [zh, vi] = TIPS[key];
+    $("coach").innerHTML = zh.replace("%V", v) + `<div class="vi">${vi.replace("%V", v)}</div>`;
+    $("coach").style.display = "block"; app.coachT = 4.5;
+  }
+  function hideCoach() { $("coach").style.display = "none"; app.coachT = 0; }
+  function coachCheck(st) {
+    const f = app.flags, eK = st.e * KMH, onlyP = app.I === 0 && app.D === 0;
+    const g = app.road.sample(st.s).grade;
+    if (st.t > 1 && eK <= 0 && !f.reached) { f.reached = true; if (onlyP) tip("reached"); }
+    if (onlyP && st.t > 8 && Math.abs(st.a) < 0.02 && eK > 0.5 && g === 0) { f.stuckT += C.DT; if (f.stuckT > 3) tip("stuck"); } else f.stuckT = 0;
+    if (-eK > 1.5 && app.D < 0.3) tip("over");
+    if (g > 0.01 && eK > 1) tip(app.I > 0 ? "hillI" : "hillP");
+    if (app.I > 0 && Math.abs(eK) < 0.2 && st.uI > 250) tip("iHold");
+    if (app.D > 0 && eK > 0 && eK < 3 && st.uD < -125) tip("dBrake");
+    if (app.spilling) tip("spill");
+    if (f.lastRef !== null && st.vref < f.lastRef - 0.02 && st.vref * KMH < app.vUser - 5) tip("curve", Math.round(Math.min(...[0, 20, 40, 60, 80, 100].map((d) => sim().vrefAt(st.s + d))) * KMH));
+    if (g < -0.01 && st.u < 0) tip("down");
+    f.lastRef = st.vref;
+  }
+  const sim = () => app.sim;
+
+  // ───────── 面板
+  function pct(u) { return u >= 0 ? u / C.FMAX * 100 : u / -C.FMIN * 100; }
+  function setBar(id, nid, u, col, txt) {
+    const p = Math.max(-100, Math.min(100, pct(u))), q = Math.max(-50, Math.min(50, p)), el = $(id);  // 長條：50% 就滿格（比較看得清楚）
+    el.style.background = col; el.style.left = (q >= 0 ? 50 : 50 + q) + "%"; el.style.width = Math.max(Math.abs(q), 0.8) + "%";
+    $(nid).textContent = txt != null ? txt : (p >= 0 ? "油門 " : "煞車 ") + Math.abs(p).toFixed(0) + "%";
+  }
+  function updatePanel() {
+    const s = app.sim ? app.sim.state : null;
+    $("vNow").textContent = s ? (s.v * KMH).toFixed(1) : "–";
+    $("vRef").textContent = s ? "目標 " + (s.vref * KMH).toFixed(0) : "目標 –";
+    if (!s) return;
+    const eK = s.e * KMH;
+    $("eTxt").innerHTML = Math.abs(eK) < 0.05 ? "剛好，差 0 · vừa đúng" : (eK > 0 ? `慢了 <b>${eK.toFixed(1)}</b> 公里 · chậm ${eK.toFixed(1)} km/h` : `快了 <b>${(-eK).toFixed(1)}</b> 公里 · nhanh ${(-eK).toFixed(1)} km/h`);
+    setBar("bP", "nP", s.uP, "var(--amber)"); setBar("bI", "nI", s.uI, "var(--purple)"); setBar("bD", "nD", s.uD, "var(--teal)");
+    setBar("bU", "nU", s.u, s.u >= 0 ? "var(--green)" : "var(--red)");
+    const R = s.res.air + s.res.roll + s.res.grade;
+    setBar("bR", "nR", R, "var(--blue)", (R >= 0 ? "要 " : "被推 ") + Math.abs(pct(R)).toFixed(0) + "%");
+    const pc = (x) => Math.abs(pct(x)).toFixed(0) + "%";
+    $("rTxt").textContent = `風 ${pc(s.res.air)}・輪胎 ${pc(s.res.roll)}・坡 ${s.res.grade >= 0 ? "" : "−"}${pc(s.res.grade)}　（gió・lốp・dốc）`;
+  }
+
+  // ───────── 畫面：俯視地圖
+  let MW = 800, MH = 320, PW = 800, PH = 230;
+  function fit(c, h) { const dpr = window.devicePixelRatio || 1, w = c.clientWidth; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); return w; }
+  function resize() { MH = $("map").clientWidth < 520 ? 260 : 320; MW = fit($("map"), MH); PW = fit($("prof"), 230); drawAll(); }
+  function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+  function drawMap() {
+    const c = $("map").getContext("2d"), W = MW, H = MH, road = app.road;
+    c.fillStyle = "#6fae5b"; c.fillRect(0, 0, W, H);
+    if (!road || road.len <= 0) { c.fillStyle = "#fff"; c.font = "16px " + FF; c.textAlign = "center"; c.fillText("按上面的積木開始蓋路", W / 2, H / 2); c.font = "13px " + FF; c.fillText("Bấm các khối ở trên để xây đường", W / 2, H / 2 + 22); return; }
+    const st = app.sim.state, car = road.sample(Math.min(st.s, road.len));
+    const k = Math.max(2.2, W / 170), cx = W * 0.5, cy = H * 0.55;
+    const X = (x) => cx + (x - car.x) * k, Y = (y) => cy - (y - car.y) * k;
+    // 草地上的點點（跟著移動，看得出速度）
+    c.fillStyle = "#62a050";
+    const gx = Math.floor(car.x / 12), gy = Math.floor(car.y / 12);
+    for (let i = gx - 12; i <= gx + 12; i++) for (let j = gy - 10; j <= gy + 10; j++) { const r = Math.abs(Math.sin(i * 12.9898 + j * 78.233)) % 1; if (r < 0.3) { c.beginPath(); c.arc(X(i * 12 + r * 9), Y(j * 12 + r * 7), 2.2, 0, 7); c.fill(); } }
+    // 路
+    c.lineJoin = "round"; c.lineCap = "round";
+    c.strokeStyle = "#e9e9e9"; c.lineWidth = 7.6 * k; strokePath(c, road.pts, X, Y);
+    c.strokeStyle = "#4a4f57"; c.lineWidth = 7 * k; strokePath(c, road.pts, X, Y);
+    c.strokeStyle = "#f7f7f7"; c.lineWidth = Math.max(1, 0.18 * k); c.setLineDash([3 * k, 3 * k]); strokePath(c, road.pts, X, Y); c.setLineDash([]);
+    // 坡道上色（上坡偏紅、下坡偏藍）
+    for (const sg of road.segs) if (sg.g) {
+      c.strokeStyle = sg.g > 0 ? "rgba(229,83,75,.35)" : "rgba(106,169,255,.4)"; c.lineWidth = 7 * k; c.beginPath();
+      for (let s = sg.s0; s <= sg.s1; s += 4) { const p = road.sample(s); s === sg.s0 ? c.moveTo(X(p.x), Y(p.y)) : c.lineTo(X(p.x), Y(p.y)); } c.stroke();
+    }
+    // 路牌：彎道速限、坡度、終點
+    for (const sg of road.segs) {
+      const p = road.sample(sg.s0 + 3), nx = -Math.sin(p.hd), ny = Math.cos(p.hd);
+      if (sg.r) { const x = X(p.x + nx * 7.5), y = Y(p.y + ny * 7.5); c.fillStyle = "#fff"; c.strokeStyle = "#d33"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 12, 0, 7); c.fill(); c.stroke(); c.fillStyle = "#111"; c.font = "bold 12px " + FF; c.textAlign = "center"; c.fillText(Math.round(sg.lim * KMH), x, y + 4); }
+      if (sg.g) { const x = X(p.x + nx * 9), y = Y(p.y + ny * 9); c.fillStyle = sg.g > 0 ? "#f2b134" : "#6aa9ff"; roundRect(c, x - 26, y - 10, 52, 20, 4); c.fill(); c.fillStyle = "#111"; c.font = "bold 12px " + FF; c.textAlign = "center"; c.fillText((sg.g > 0 ? "上坡 " : "下坡 ") + Math.round(Math.abs(sg.g) * 100) + "%", x, y + 4); }
+    }
+    const e = road.sample(road.len); c.fillStyle = "#4cc38a"; c.font = "bold 13px " + FF; c.textAlign = "center"; c.fillText("🏁 終點", X(e.x), Y(e.y) - 14);
+    // 車
+    c.save(); c.translate(X(car.x), Y(car.y)); c.rotate(-car.hd);
+    const L = Math.max(4.6 * k, 20), Wd = Math.max(2 * k, 9);
+    c.fillStyle = "#3e7be0"; roundRect(c, -L / 2, -Wd / 2, L, Wd, 3); c.fill();
+    c.fillStyle = "#cfe6ff"; c.fillRect(L * 0.08, -Wd * 0.38, L * 0.22, Wd * 0.76);
+    c.fillStyle = "#ffe680"; c.fillRect(L / 2 - 2, -Wd / 2 + 1, 2, 3); c.fillRect(L / 2 - 2, Wd / 2 - 4, 2, 3);
+    if (st.u < -300) { c.fillStyle = "#ff3b30"; c.fillRect(-L / 2 - 1, -Wd / 2 + 1, 3, 3); c.fillRect(-L / 2 - 1, Wd / 2 - 4, 3, 3); }
+    c.restore();
+    cabin(c, 10, 10); overview(c, W - 132, 10, 122, 92, car);
+    // 速度表
+    c.fillStyle = "rgba(15,27,45,.82)"; roundRect(c, W - 132, H - 62, 122, 52, 10); c.fill();
+    c.font = "11px " + FF; c.fillStyle = "#9fb3c8"; c.textAlign = "left"; c.fillText("目標 " + (st.vref * KMH).toFixed(0) + " km/h", W - 124, H - 46);
+    c.fillStyle = "#fff"; c.font = "bold 22px " + FF; c.textAlign = "right"; c.fillText((st.v * KMH).toFixed(1), W - 50, H - 20);
+    c.font = "11px " + FF; c.fillStyle = "#9fb3c8"; c.fillText("km/h", W - 16, H - 20);
+  }
+  function strokePath(c, pts, X, Y) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.stroke(); }
+  function overview(c, x0, y0, w, h, car) {
+    const pts = app.road.pts; let x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9;
+    for (const [x, y] of pts) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
+    const k = Math.min((w - 16) / Math.max(1, x2 - x1), (h - 16) / Math.max(1, y2 - y1));
+    const X = (x) => x0 + 8 + (x - x1) * k + ((w - 16) - (x2 - x1) * k) / 2, Y = (y) => y0 + h - 8 - (y - y1) * k - ((h - 16) - (y2 - y1) * k) / 2;
+    c.fillStyle = "rgba(15,27,45,.82)"; roundRect(c, x0, y0, w, h, 10); c.fill();
+    c.strokeStyle = "#cfd8e3"; c.lineWidth = 2; strokePath(c, pts, X, Y);
+    c.fillStyle = "#f2b134"; c.beginPath(); c.arc(X(car.x), Y(car.y), 4, 0, 7); c.fill();
+  }
+  function cabin(c, x, y) {
+    c.fillStyle = "rgba(15,27,45,.82)"; roundRect(c, x, y, 150, 86, 10); c.fill();
+    const mood = app.cup < 60 || app.spilling ? "😵" : (app.cup < 90 ? "😐" : "😊");
+    c.font = "34px " + FF; c.textAlign = "left"; c.fillText(mood, x + 10, y + 48);
+    const st = app.sim.state, cx = x + 105, cy = y + 62, tilt = Math.max(-0.6, Math.min(0.6, (app.phi - Math.atan(st.a / C.G)) * 2.2));
+    c.save(); c.beginPath(); c.moveTo(cx - 18, cy - 40); c.lineTo(cx + 18, cy - 40); c.lineTo(cx + 13, cy); c.lineTo(cx - 13, cy); c.closePath(); c.clip();
+    c.fillStyle = "#7a4a24"; c.translate(cx, cy - 4 - 32 * (app.cup / 100)); c.rotate(tilt); c.fillRect(-40, 0, 80, 60); c.restore();
+    c.strokeStyle = "#eee"; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 18, cy - 40); c.lineTo(cx - 13, cy); c.lineTo(cx + 13, cy); c.lineTo(cx + 18, cy - 40); c.stroke();
+    c.beginPath(); c.arc(cx + 19, cy - 22, 7, -1.3, 1.3); c.stroke();
+    if (app.spilling) { c.fillStyle = "#7a4a24"; for (let q = 0; q < 3; q++) { c.beginPath(); c.arc(cx + (tilt > 0 ? 20 : -20) + q * 4 * (tilt > 0 ? 1 : -1), cy - 38 + q * 9 + ((st.t * 40) % 9), 2.5, 0, 7); c.fill(); } }
+    c.fillStyle = "#9fb3c8"; c.font = "11px " + FF; c.fillText("乘客 · khách  ☕ " + Math.round(app.cup) + "%", x + 10, y + 78);
+  }
+
+  // ───────── 畫面：路線剖面＋速度（橫軸都是距離）
+  function drawProf() {
+    const c = $("prof").getContext("2d"), W = PW, H = PH, road = app.road;
+    c.clearRect(0, 0, W, H);
+    if (!road || road.len <= 0) return;
+    const L = 44, R = 10, T1 = 18, B1 = 78, T2 = 102, B2 = H - 22;
+    const X = (s) => L + (W - L - R) * s / road.len;
+    let h1 = 1e9, h2 = -1e9; for (let i = 0; i < road.arr.h.length; i += 4) { h1 = Math.min(h1, road.arr.h[i]); h2 = Math.max(h2, road.arr.h[i]); }
+    if (h2 - h1 < 8) { const m = (h1 + h2) / 2; h1 = m - 4; h2 = m + 4; }
+    const Yh = (h) => B1 - (B1 - T1) * (h - h1) / (h2 - h1);
+    c.fillStyle = "#9fb3c8"; c.font = "11px " + FF; c.textAlign = "left"; c.fillText("路的高低（放大看）· độ cao", L, 12);
+    c.fillStyle = "#3d6b3a"; c.beginPath(); c.moveTo(X(0), B1 + 4);
+    for (let s = 0; s <= road.len; s += Math.max(2, road.len / 300)) c.lineTo(X(s), Yh(road.sample(s).h)); c.lineTo(X(road.len), B1 + 4); c.fill();
+    for (const sg of road.segs) if (sg.r) { c.fillStyle = "rgba(242,177,52,.18)"; c.fillRect(X(sg.s0), T1, X(sg.s1) - X(sg.s0), B2 - T1); }
+    // 速度：目標（規劃）＋實際＋前幾趟
+    let v1 = 1e9, v2 = -1e9;
+    for (let s = 0; s <= road.len; s += road.len / 200) { const v = app.sim.vrefAt(s) * KMH; v1 = Math.min(v1, v); v2 = Math.max(v2, v); }
+    for (const p of app.trace) { v1 = Math.min(v1, p[1]); v2 = Math.max(v2, p[1]); }
+    v1 = Math.max(0, Math.floor((v1 - 4) / 5) * 5); v2 = Math.ceil((v2 + 3) / 5) * 5;
+    const Yv = (v) => B2 - (B2 - T2) * (v - v1) / Math.max(1, v2 - v1);
+    c.strokeStyle = "#2b4363"; c.lineWidth = 1; c.fillStyle = "#9fb3c8"; c.textAlign = "right";
+    const stp = v2 - v1 > 40 ? 20 : (v2 - v1 > 15 ? 10 : 5);
+    for (let v = Math.ceil(v1 / stp) * stp; v <= v2; v += stp) { c.beginPath(); c.moveTo(L, Yv(v)); c.lineTo(W - R, Yv(v)); c.stroke(); c.fillText(v, L - 4, Yv(v) + 4); }
+    c.textAlign = "left"; c.fillText("車速 km/h：虛線＝規劃的目標，黃線＝這一趟，淡線＝前幾趟 · tốc độ", L, T2 - 8);
+    app.runs.forEach((r, n) => { c.strokeStyle = `rgba(238,243,248,${0.35 - n * 0.09})`; c.lineWidth = 1.5; c.beginPath(); r.pts.forEach(([s, v], i) => i ? c.lineTo(X(s), Yv(v)) : c.moveTo(X(s), Yv(v))); c.stroke();
+      const last = r.pts[r.pts.length - 1]; if (last) { c.fillStyle = `rgba(238,243,248,${0.6 - n * 0.15})`; c.fillText(r.label, Math.min(X(last[0]) + 4, W - 110), Yv(last[1]) - 4); } });
+    c.setLineDash([5, 4]); c.strokeStyle = "#4cc38a"; c.lineWidth = 2; c.beginPath();
+    for (let s = 0; s <= road.len; s += road.len / 300) { const y = Yv(app.sim.vrefAt(s) * KMH); s === 0 ? c.moveTo(X(s), y) : c.lineTo(X(s), y); } c.stroke(); c.setLineDash([]);
+    c.strokeStyle = "#f2b134"; c.lineWidth = 2.5; c.beginPath(); app.trace.forEach(([s, v], i) => i ? c.lineTo(X(s), Yv(v)) : c.moveTo(X(s), Yv(v))); c.stroke();
+    const sx = X(Math.min(app.sim.state.s, road.len));
+    c.strokeStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.moveTo(sx, T1); c.lineTo(sx, B2); c.stroke();
+    c.fillStyle = "#3e7be0"; c.beginPath(); c.arc(sx, Yh(road.sample(app.sim.state.s).h) - 5, 5, 0, 7); c.fill();
+    c.fillStyle = "#9fb3c8"; c.textAlign = "center";
+    for (let s = 0; s <= road.len; s += road.len > 1500 ? 500 : 200) c.fillText(s + " m", X(s), H - 6);
+  }
+  function drawAll() { drawMap(); drawProf(); }
+
+  // ───────── 迴圈
+  function frame(ts) {
+    if (!app.running) return;
+    const dt = Math.min(0.05, (ts - app.lastReal) / 1000 || 0); app.lastReal = ts;
+    const n = Math.round(dt * app.timeScale / C.DT);
+    for (let q = 0; q < n && !app.sim.state.done; q++) tick();
+    if (app.coachT > 0) { app.coachT -= dt; if (app.coachT <= 0) hideCoach(); }
+    updatePanel(); drawAll();
+    if (app.sim.state.done) { app.running = false; $("go").textContent = "再跑一次 ▶"; $("msg").textContent = "到終點了！換個設定再跑一次，淡線會留著比較。 · Tới đích! Đổi cài đặt rồi chạy lại để so sánh."; return; }
+    requestAnimationFrame(frame);
+  }
+
+  // ───────── 輸入
+  function syncInputs() {
+    $("preset").value = LM.PRESETS[app.preset] ? app.preset : "custom";
+    $("tv").value = app.vUser; $("p").value = app.P; $("i").value = app.I; $("d").value = app.D;
+    $("tv").disabled = isSlide();
+    labels();
+  }
+  function labels() {
+    $("tvV").textContent = isSlide() ? "90 km/h（投影片情境固定）" : app.vUser + " km/h";
+    $("pV").textContent = app.P.toFixed(1) + `（慢 1 公里，油門多 ${(app.P * 1000 / KMH / C.FMAX * 100).toFixed(1)}%）`;
+    $("iV").textContent = app.I.toFixed(2); $("dV").textContent = app.D.toFixed(2);
+  }
+  function addBlock(t) {
+    const b = { t }; if (t === "L" || t === "R") b.v = app.curve; if (t === "U" || t === "D") b.v = app.grade;
+    if (app.blocks.length >= 60) return;
+    if (isSlide()) { app.preset = "custom"; $("preset").value = "custom"; $("tv").disabled = false; app.vUser = 90; }
+    app.preset = "custom"; app.blocks.push(b); app.runs = []; newRun(); syncInputs();
+  }
+  function init() {
+    const sel = $("preset");
+    for (const [k, p] of Object.entries(LM.PRESETS)) { const o = document.createElement("option"); o.value = k; o.textContent = p.zh + " · " + p.vi; sel.appendChild(o); }
+    const o = document.createElement("option"); o.value = "custom"; o.textContent = "自己蓋的路 · Đường tự xây"; sel.appendChild(o);
+    sel.onchange = () => { if (sel.value !== "custom") applyPreset(sel.value); };
+    document.querySelectorAll("[data-b]").forEach((b) => b.onclick = () => addBlock(b.dataset.b));
+    document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { app.curve = b.dataset.c; document.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); });
+    document.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => { app.grade = b.dataset.g; document.querySelectorAll("[data-g]").forEach((x) => x.classList.toggle("on", x === b)); });
+    $("undo").onclick = () => { if (!app.blocks.length) return; app.blocks.pop(); app.preset = "custom"; app.runs = []; newRun(); syncInputs(); };
+    $("clear").onclick = () => { app.blocks = []; app.preset = "custom"; app.runs = []; newRun(); syncInputs(); };
+    $("go").onclick = () => {
+      if (!app.sim) return;
+      if (app.running) { app.running = false; $("go").textContent = "繼續 ▶"; return; }
+      if (app.sim.state.done) newRun();
+      app.running = true; $("go").textContent = "暫停 ⏸"; $("msg").textContent = ""; app.lastReal = performance.now(); requestAnimationFrame(frame);
+    };
+    $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; $("slow").textContent = app.timeScale === 3 ? "慢動作" : "正常速度"; };
+    $("reset").onclick = () => newRun();
+    const onGain = () => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; labels(); if (app.sim) app.sim.setGains(app.P, app.I, app.D); save(); };
+    ["p", "i", "d"].forEach((id) => $(id).oninput = onGain);
+    $("tv").oninput = () => { app.vUser = +$("tv").value; labels(); if (app.sim) app.sim.setTarget(app.vUser); save(); drawProf(); };
+    $("share").onclick = () => {
+      const url = location.href.split("#")[0] + "#s=" + LM.encodeState(curState());
+      const box = $("shareBox"); box.value = url; box.style.display = "block"; box.select();
+      const ok = () => toast("網址已複製，可以貼給同學 · Đã sao chép liên kết");
+      try { navigator.clipboard.writeText(url).then(ok, () => toast("請複製下面的網址 · Hãy sao chép liên kết bên dưới")); } catch (e) { toast("請複製下面的網址"); }
+    };
+    window.addEventListener("resize", resize);
+    loadInitial(); syncInputs(); resize(); newRun();
+    // 測試用：?snap=秒 直接算到那一刻
+    const q = new URLSearchParams(location.search);
+    if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
+    ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
+    if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block"; }
+  }
+  function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2200); }
+  init();
+})();
 </script>
 </body>
 </html>
