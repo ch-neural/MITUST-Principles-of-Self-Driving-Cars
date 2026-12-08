@@ -227,8 +227,11 @@
 </div></div>
 <div id="hwId" class="modal"><div class="rbox" style="max-width:420px">
   <div class="rhead"><b><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập về nhà</span></b><button id="hwIdClose">✕</button></div>
-  <div class="note" style="font-size:14px;color:var(--ink);line-height:1.6"><span class="zh">輸入學號，網頁會分配一個環境給你。照順序跑三趟：① 只開 P → ② 再打開 I → ③ 再打開 D，最後按「分析」，把繳交卡截圖傳到 LINE 群組。</span><span class="vi">Nhập mã số sinh viên, trang sẽ giao cho bạn một môi trường. Chạy ba lần theo thứ tự: ① chỉ bật P → ② bật thêm I → ③ bật thêm D, cuối cùng bấm «Phân tích», chụp màn hình thẻ nộp bài gửi vào nhóm LINE.</span></div>
+  <div class="note" style="font-size:14px;color:var(--ink);line-height:1.6"><span class="zh">輸入學號，再選一個情境。照順序跑三趟：① 只開 P → ② 再打開 I → ③ 再打開 D，最後按「分析」，把繳交卡截圖傳到 LINE 群組。</span><span class="vi">Nhập mã số sinh viên rồi chọn một tình huống. Chạy ba lần theo thứ tự: ① chỉ bật P → ② bật thêm I → ③ bật thêm D, cuối cùng bấm «Phân tích», chụp màn hình thẻ nộp bài gửi vào nhóm LINE.</span></div>
+  <div class="lbl2" style="margin-top:8px"><span class="zh">學號</span><span class="vi">Mã số sinh viên</span></div>
   <input id="hwIdIn" placeholder="A012" maxlength="20" autocomplete="off">
+  <div class="lbl2" style="margin-top:8px"><span class="zh">選一個情境</span><span class="vi">Chọn một tình huống</span></div>
+  <div id="hwEnvPick" class="envs" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))"></div>
   <div id="hwIdErr" class="note" style="color:var(--red)"></div>
   <div class="row"><button id="hwIdGo" class="go"><span class="zh">開始</span><span class="vi">Bắt đầu</span></button></div>
 </div></div>
@@ -947,7 +950,7 @@
     $("hwAnalyze").onclick = hwAnalysis;
     $("hwAct").onclick = () => { const hw = app.hw; if (!hw) return; if (hw.step >= 3) return hwAnalysis(); const k = hwNeed(); if (k) return hwToggle(k); $("go").click(); hwRender(); };
     $("hwTune").onclick = () => { if (isPhone()) { setTab("set"); document.getElementById("tabbar").scrollIntoView({ behavior: "smooth" }); } else $("pane-set").scrollIntoView({ behavior: "smooth", block: "center" }); };
-    $("hwRedo").onclick = () => { if (app.hw) hwStart(app.hw.id); };
+    $("hwRedo").onclick = () => { if (!app.hw) return; $("hwIdIn").value = app.hw.id; app.hwPick = app.hw.env; hwAskId(); };
     $("hwExit").onclick = hwExit;
     $("rClose").onclick = $("rClose2").onclick = () => { $("result").style.display = "none"; };
     $("rAgain").onclick = () => { $("result").style.display = "none"; newRun(); if (isPhone()) setTab("set"); };
@@ -969,7 +972,7 @@
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
     ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); app.on[k] = app[k] > 0; } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
     if (q.has("hwauto")) {  // 檢查用：用指定學號自動跑完三趟、打開分析
-      hwStart(q.get("hwauto")); const stop = +(q.get("hwstop") || 3);
+      hwStart(q.get("hwauto"), q.get("hwenv") || "slide"); const stop = +(q.get("hwstop") || 3);
       for (let i = 0; i < stop; i++) { while (hwNeed()) hwToggle(hwNeed()); newRun(); while (!app.sim.state.done) tick(); updatePanel(); app.result = buildResult(); hwOnRunDone(); }
       if (stop < 3) { $("result").style.display = "none"; hwRender(); }
     }
@@ -1003,7 +1006,7 @@
   }
 
   // ═════════ 課後作業：照順序累積打開 P → I → D，各跑一趟，按「分析」，截圖繳交卡傳 LINE
-  const HW_ENVS = ["slide", "mountain", "steep", "highway"], HW_ON = [{ P: true, I: false, D: false }, { P: true, I: true, D: false }, { P: true, I: true, D: true }];
+  const HW_ENVS = Object.keys(LM.PRESETS), HW_ON = [{ P: true, I: false, D: false }, { P: true, I: true, D: false }, { P: true, I: true, D: true }];
   function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
   const hwEnvOf = (id) => HW_ENVS[fnv("w14|" + id.toUpperCase()) % HW_ENVS.length];
   const r1 = (x) => (x === null || x === undefined ? "-" : (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1));
@@ -1013,8 +1016,8 @@
   }
   function hwSave() { try { localStorage.setItem("w14hw", JSON.stringify(app.hw)); } catch (e) {} }
   function hwLoad() { try { const o = JSON.parse(localStorage.getItem("w14hw") || "null"); if (o && o.id && HW_ENVS.includes(o.env)) return o; } catch (e) {} return null; }
-  function hwStart(id) {
-    app.hw = { id: id.toUpperCase(), env: hwEnvOf(id), step: 0, runs: [], start: Date.now(), done: null };
+  function hwStart(id, env) {
+    app.hw = { id: id.toUpperCase(), env: HW_ENVS.includes(env) ? env : "slide", step: 0, runs: [], start: Date.now(), done: null };
     applyPreset(app.hw.env); Object.assign(app, { P: 3, I: 1.5, D: 1 }); hwApplyStep(); hwSave();
   }
   function hwApplyStep() {
@@ -1028,7 +1031,7 @@
   function hwRender() {
     const hw = app.hw; if (!hw) return;
     const env = LM.PRESETS[hw.env];
-    $("hwWho").textContent = T(`學號 ${hw.id}・環境：${env.zh}`, `MSSV ${hw.id} · Môi trường: ${env.vi}`);
+    $("hwWho").textContent = T(`學號 ${hw.id}・情境：${env.zh}`, `MSSV ${hw.id} · Tình huống: ${env.vi}`);
     const names = [T("① 只開 P", "① Chỉ bật P"), T("② 再開 I", "② Bật thêm I"), T("③ 再開 D", "③ Bật thêm D"), T("④ 分析", "④ Phân tích")];
     $("hwSteps").innerHTML = names.map((n, i) => `<div class="${i < hw.step ? "ok" : (i === hw.step ? "cur" : "lock")}">${n}<br>${i < hw.step ? "✔" : (i === hw.step ? "▶" : "🔒")}</div>`).join("");
     const tips = [
@@ -1037,7 +1040,7 @@
       [`按「打開 D」（或設定裡閃動的 D 鍵），再按「開車」，跑到終點。D 的份量可以調。`, `Bấm «Bật D» (hoặc nút D đang nhấp nháy trong Cài đặt), rồi bấm «Chạy», chạy tới đích. Có thể chỉnh mức D.`],
       [`三趟都跑完了！按「📊 分析」，把繳交卡截圖傳到 LINE 群組。`, `Đã chạy xong ba lần! Bấm «📊 Phân tích», chụp màn hình thẻ nộp bài gửi vào nhóm LINE.`]];
     $("hwTip").innerHTML = T(...tips[Math.min(hw.step, 3)]) + `<div class="note">${T("開車中改了數字的那一趟不算，要重跑。", "Lần chạy nào đổi số giữa chừng thì không tính, phải chạy lại.")}</div>`;
-    $("hwAnalyze").disabled = hw.step < 3;
+    $("hwAnalyze").style.display = "none";  // 「看分析」由主按鈕 hwAct 負責，不重複
     const need = hwNeed();
     for (const k of ["P", "I", "D"]) { const b = $("tg-" + k.toLowerCase()); b.disabled = false; b.classList.toggle("pulse", need === k);
       const old = b.parentElement.querySelector(".tgHint"); if (old) old.remove();
@@ -1107,7 +1110,7 @@
     h += hwTable(hw.runs, heads);
     h += `<b style="display:block;margin-top:10px">${T("P、I、D 各做了什麼？", "P, I, D mỗi phần làm gì?")}</b><ul class="diag">${hwSummary(hw.runs).map((x) => `<li>${x}</li>`).join("")}</ul>`;
     h += `<div class="subcard"><b>${T("📮 繳交卡（截圖傳到 LINE 群組）", "📮 Thẻ nộp bài (chụp màn hình gửi vào nhóm LINE)")}</b>
-      <table><tr><td>${T("學號", "MSSV")}</td><td><b>${hw.id}</b></td></tr><tr><td>${T("環境", "Môi trường")}</td><td>${T(env.zh, env.vi)}</td></tr>
+      <table><tr><td>${T("學號", "MSSV")}</td><td><b>${hw.id}</b></td></tr><tr><td>${T("情境", "Tình huống")}</td><td>${T(env.zh, env.vi)}</td></tr>
       ${hw.runs.map((x, i) => `<tr><td>${heads[i]}</td><td>P ${x.g.P}・I ${x.g.I}・D ${x.g.D}｜${["✘", "△", "✔"][x.res.g.acc]}${["✘", "△", "✔"][x.res.g.stab]}${["✘", "△", "✔"][x.res.g.comf]}｜${T("差", "lệch")} ${r1(x.res.se !== null ? x.res.se : x.res.track)}・${T("衝過頭", "vượt")} ${r1(x.res.over)}・${T("晃", "lắc")} ${x.res.osc}</td></tr>`).join("")}
       <tr><td>${T("完成時間", "Hoàn thành")}</td><td>${ts}</td></tr></table>
       <div style="margin-top:6px">${T("驗證碼", "Mã xác nhận")}　<span class="code">${code}</span></div>
@@ -1119,30 +1122,35 @@
     };
   }
   function hwExit() { app.hw = null; document.body.classList.remove("hw"); document.querySelectorAll(".tgHint").forEach((x) => x.remove()); document.querySelectorAll(".tg").forEach((x) => x.classList.remove("pulse")); try { localStorage.removeItem("w14hw"); } catch (e) {} for (const k of ["P", "I", "D"]) $("tg-" + k.toLowerCase()).disabled = false; setMsg(""); applyPreset(app.preset); }
-  function hwAskId() { $("hwIdErr").textContent = ""; $("hwId").style.display = "flex"; setTimeout(() => $("hwIdIn").focus(), 50); }
+  function hwAskId() {
+    $("hwIdErr").textContent = ""; app.hwPick = app.hwPick || "slide";
+    $("hwEnvPick").innerHTML = HW_ENVS.map((k) => { const p = LM.PRESETS[k]; return `<button class="env${k === app.hwPick ? " on" : ""}" data-pk="${k}"><span class="ic">${p.icon}</span><span>${T(p.zh, p.vi)}</span></button>`; }).join("");
+    document.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { app.hwPick = b.dataset.pk; document.querySelectorAll("[data-pk]").forEach((x) => x.classList.toggle("on", x === b)); });
+    $("hwId").style.display = "flex"; setTimeout(() => $("hwIdIn").focus(), 50);
+  }
   function hwSubmitId() {
     const id = $("hwIdIn").value.trim().toUpperCase();
     if (!/^[A-Z0-9-]{2,20}$/.test(id)) { $("hwIdErr").textContent = T("請輸入學號（英文字母和數字）", "Hãy nhập mã số sinh viên (chữ và số)"); return; }
-    $("hwId").style.display = "none"; hwStart(id);
+    $("hwId").style.display = "none"; hwStart(id, app.hwPick || "slide");
   }
   // ───────── 老師檢查頁：輸入學號＋三趟的份量，重新模擬，算出應得的數字和驗證碼
   function teacherPage() {
     document.querySelector(".wrap").style.display = "none"; const el = $("teacher"); el.style.display = "block";
     el.innerHTML = `<h1>控制實驗室：課後作業檢查（老師用）</h1>
-      <div class="note" style="margin:6px 0 12px">輸入學號和繳交卡上三趟的 P、I、D（關掉的填 0），按「計算」。網頁會用同樣的環境重新模擬，算出應得的數字和驗證碼，和同學的截圖對照。</div>
-      <div class="row">學號 <input id="tId" class="tid" placeholder="A012"></div>
+      <div class="note" style="margin:6px 0 12px">輸入學號、選繳交卡上的情境，再填三趟的 P、I、D（關掉的填 0），按「計算」。網頁會用同樣的情境重新模擬，算出應得的數字和驗證碼，和同學的截圖對照。</div>
+      <div class="row">學號 <input id="tId" class="tid" placeholder="A012">　情境 <select id="tEnv">${HW_ENVS.map((k) => `<option value="${k}">${LM.PRESETS[k].zh}</option>`).join("")}</select></div>
       <div class="row">① P <input id="t0P" value="3"></div>
       <div class="row">② P <input id="t1P" value="3"> I <input id="t1I" value="1.5"></div>
       <div class="row">③ P <input id="t2P" value="3"> I <input id="t2I" value="1.5"> D <input id="t2D" value="1"></div>
       <div class="row"><button id="tGo" class="go">計算</button></div><div id="tOut"></div>`;
     $("tGo").onclick = () => {
       const id = $("tId").value.trim().toUpperCase(); if (!id) return;
-      const env = hwEnvOf(id), num = (x) => +$(x).value || 0;
+      const env = $("tEnv").value, num = (x) => +$(x).value || 0;
       const gs = [{ P: num("t0P"), I: 0, D: 0 }, { P: num("t1P"), I: num("t1I"), D: 0 }, { P: num("t2P"), I: num("t2I"), D: num("t2D") }];
       const runs = gs.map((g, i) => ({ g, res: runHeadless(env, HW_ON[i], g) }));
-      $("tOut").innerHTML = `<div class="cfg" style="margin-top:12px">學號 ${id} → 環境：${LM.PRESETS[env].zh}</div>` + hwTable(runs, ["① 只開 P", "② P＋I", "③ P＋I＋D"]) + `<div class="subcard">應得的驗證碼　<span class="code">${hwCode(id, env, runs)}</span></div>`;
+      $("tOut").innerHTML = `<div class="cfg" style="margin-top:12px">學號 ${id}・情境：${LM.PRESETS[env].zh}</div>` + hwTable(runs, ["① 只開 P", "② P＋I", "③ P＋I＋D"]) + `<div class="subcard">應得的驗證碼　<span class="code">${hwCode(id, env, runs)}</span></div>`;
     };
-    const q = new URLSearchParams(location.search); if (q.has("tid")) { $("tId").value = q.get("tid"); $("tGo").click(); }  // 網址可帶學號，方便檢查
+    const q = new URLSearchParams(location.search); if (q.has("tenv")) $("tEnv").value = q.get("tenv"); if (q.has("tid")) { $("tId").value = q.get("tid"); $("tGo").click(); }  // 網址可帶學號，方便檢查
   }
   function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2200); }
   init();
