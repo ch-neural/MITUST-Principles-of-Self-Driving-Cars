@@ -436,7 +436,12 @@
     const seVals = Object.values(st).filter((x) => x !== null).map(Math.abs), se = seVals.length ? Math.max(...seVals) : null;
     const all = ["flat", "up", "down", "curve"].reduce((a, k) => [a[0] + m.abs[k][0], a[1] + m.abs[k][1]], [0, 0]), track = all[1] ? all[0] / all[1] : 0;
     return { cfg: cfgLabel(), on: Object.assign({}, app.on), P: eff("P"), I: eff("I"), D: eff("D"), st, se, track, over: Math.max(0, m.over), curveOver: Math.max(0, m.curveOver), under: Math.max(0, m.under), osc: m.osc, reachT: m.reachT, cup: app.cup, changed: m.changed, stalled: !!app.sim.state.stalled,
-      g: { acc: se !== null ? (se < 0.3 ? 2 : (se < 1 ? 1 : 0)) : (track < 1 ? 2 : (track < 2.5 ? 1 : 0)), stab: (m.over < 1 && m.osc <= 2) ? 2 : ((m.over < 2.5 && m.osc <= 6) ? 1 : 0), comf: app.cup >= 95 ? 2 : (app.cup >= 80 ? 1 : 0) } };
+      g: gradeOf(se, track, m.over, m.osc, app.cup) };
+  }
+  // 評分用畫面上顯示的數字（四捨五入到 0.1），顯示一樣就一定同樣的評分
+  function gradeOf(se, track, over, osc, cup) {
+    const r1 = (x) => Math.round(Math.max(0, x) * 10) / 10, a = se !== null ? r1(se) : null, t = r1(track), o = r1(over), c = Math.round(cup);
+    return { acc: a !== null ? (a < 0.3 ? 2 : (a < 1 ? 1 : 0)) : (t < 1 ? 2 : (t < 2.5 ? 1 : 0)), stab: (o < 1 && osc <= 2) ? 2 : ((o < 2.5 && osc <= 6) ? 1 : 0), comf: c >= 95 ? 2 : (c >= 80 ? 1 : 0) };
   }
   function showResult() {
     const r = app.result; if (!r) return;
@@ -514,11 +519,21 @@
       out.push(T(`咖啡灑了 ${Math.round(100 - r.cup)}%：${who}，油門一下踩一下放，變化太突然（急動度）。`, `Cà phê đổ ${Math.round(100 - r.cup)}%: ${who}, ga lúc đạp lúc nhả, thay đổi quá đột ngột (độ giật).`)); }
     if (r.g.acc === 2 && r.g.stab === 2 && r.g.comf === 2) out.push(T("很棒！又準、又穩、又舒服。可以換一個環境，看同一組設定還好不好用。", "Rất tốt! Vừa chính xác, vừa ổn định, vừa êm. Hãy thử môi trường khác xem bộ cài đặt này còn tốt không."));
     if (prev) {
-      const better = (a, b) => (a < b - 0.2 ? T("變好", "tốt hơn") : (a > b + 0.2 ? T("變差", "kém hơn") : T("差不多", "gần như nhau")));
-      const a1 = r.se !== null ? r.se : r.track, a0 = prev.se !== null && prev.se !== undefined ? prev.se : prev.track;
-      const wz = r.se !== null ? "跑穩後的差" : "平均差", wv = r.se !== null ? "lệch khi đã ổn định" : "lệch trung bình";
-      out.push(T(`和上一趟（${prev.cfg}）比：${wz}${better(a1, a0)}、衝過頭${better(r.over, prev.over)}、咖啡${r.cup > prev.cup + 2 ? "灑得比較少" : (r.cup < prev.cup - 2 ? "灑得比較多" : "差不多")}。`,
-        `So với lần trước (${prev.cfg}): ${wv} ${better(a1, a0)}, vượt quá ${better(r.over, prev.over)}, cà phê ${r.cup > prev.cup + 2 ? "đổ ít hơn" : (r.cup < prev.cup - 2 ? "đổ nhiều hơn" : "gần như nhau")}.`));
+      const ar = (a, b, unit, lowGood = true) => { const d = a - b, same = Math.abs(d) < 0.15; const w = same ? T("差不多", "gần như nhau") : ((d < 0) === lowGood ? T("變好", "tốt hơn") : T("變差", "kém hơn")); return `${f(b)} → ${f(a)}${unit}（${w}）`; };
+      const oscA = (a, b) => `${b} → ${a} ${T("次", "lần")}（${a < b ? T("變好", "tốt hơn") : a > b ? T("變差", "kém hơn") : T("一樣", "như nhau")}）`;
+      const po = prev.on || {};
+      if (!po.D && r.on.D) out.push(T(`加上 D 以後：衝過頭 ${f(prev.over)} → ${f(r.over)} 公里、晃 ${prev.osc} → ${r.osc} 次、最大落後 ${f(prev.under)} → ${f(r.under)} 公里。D 看差距變多快，快到時先往回扣，所以比較不會衝過頭、也比較少晃。D 不會改變跑穩後的差（那要靠 I），也幫不了進彎（進彎要靠前饋）。`,
+        `Sau khi thêm D: vượt quá ${f(prev.over)} → ${f(r.over)} km/h, lắc ${prev.osc} → ${r.osc} lần, chậm hơn lớn nhất ${f(prev.under)} → ${f(r.under)} km/h. D nhìn lệch đổi nhanh cỡ nào, sắp tới thì kéo lại trước, nên ít vượt quá và ít lắc hơn. D không làm thay đổi lệch khi đã ổn định (việc đó nhờ I), cũng không giúp vào cua (vào cua nhờ tiền khiển).`));
+      if (po.D && !r.on.D) out.push(T(`拿掉 D 以後：衝過頭 ${f(prev.over)} → ${f(r.over)} 公里、晃 ${prev.osc} → ${r.osc} 次。少了 D 先往回扣，比較容易衝過頭和晃。`, `Sau khi bỏ D: vượt quá ${f(prev.over)} → ${f(r.over)} km/h, lắc ${prev.osc} → ${r.osc} lần. Thiếu D kéo lại trước nên dễ vượt quá và lắc hơn.`));
+      if (!po.I && r.on.I && prev.se !== null && prev.se !== undefined && r.se !== null) out.push(T(`加上 I 以後：跑穩後的差 ${f(prev.se)} → ${f(r.se)} 公里。I 把差存起來，差是 0 也繼續推，補掉了 P 一定會留下的那一點差；代價是衝過頭 ${f(prev.over)} → ${f(r.over)} 公里。`,
+        `Sau khi thêm I: lệch khi đã ổn định ${f(prev.se)} → ${f(r.se)} km/h. I cộng dồn phần lệch, lệch bằng 0 vẫn tiếp tục đẩy, bù được phần lệch mà P luôn để lại; đổi lại vượt quá ${f(prev.over)} → ${f(r.over)} km/h.`));
+      if (po.I && !r.on.I && prev.se !== null && prev.se !== undefined && r.se !== null) out.push(T(`拿掉 I 以後：跑穩後的差 ${f(prev.se)} → ${f(r.se)} 公里。只剩 P，一定要有差才會推，所以又回到差一點的地方。`, `Sau khi bỏ I: lệch khi đã ổn định ${f(prev.se)} → ${f(r.se)} km/h. Chỉ còn P, phải có lệch mới đẩy, nên lại dừng ở chỗ lệch một chút.`));
+      const useSe = r.se !== null && prev.se !== null && prev.se !== undefined;
+      const accZ = useSe ? `跑穩後的差 ${ar(r.se, prev.se, " 公里")}` : `平均差 ${ar(r.track, prev.track, " 公里")}`;
+      const accV = useSe ? `lệch khi đã ổn định ${ar(r.se, prev.se, " km/h")}` : `lệch trung bình ${ar(r.track, prev.track, " km/h")}`;
+      const cupW = r.cup > prev.cup + 2 ? T("灑得比較少", "đổ ít hơn") : (r.cup < prev.cup - 2 ? T("灑得比較多", "đổ nhiều hơn") : T("差不多", "gần như nhau"));
+      out.push(T(`和上一趟（${prev.cfg}）比：${accZ}、衝過頭 ${ar(r.over, prev.over, " 公里")}、晃 ${oscA(r.osc, prev.osc)}、咖啡${cupW}。`,
+        `So với lần trước (${prev.cfg}): ${accV}, vượt quá ${ar(r.over, prev.over, " km/h")}, lắc ${oscA(r.osc, prev.osc)}, cà phê ${cupW}.`));
     }
     if (r.changed) out.push(T("這一趟中途改過設定，上面的數字是前後混在一起的；要比較，最好一趟只用一組設定。", "Lần này đã đổi cài đặt giữa chừng nên số liệu bị trộn; muốn so sánh thì mỗi lần chỉ dùng một bộ cài đặt."));
     return out;
@@ -860,6 +875,11 @@
     ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); app.on[k] = app[k] > 0; } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
     if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block";
       if (q.has("audit")) audit();
+      if (q.has("prev")) {  // 檢查用：先用 prev=P,I,D 跑一趟，再用目前設定跑，測「和上一趟比」
+        const keep = { P: app.P, I: app.I, D: app.D, on: Object.assign({}, app.on) }, [p0, i0, d0] = q.get("prev").split(",").map(Number);
+        Object.assign(app, { P: p0, I: i0, D: d0 }); app.on = { P: p0 > 0, I: i0 > 0, D: d0 > 0 }; newRun(); while (!app.sim.state.done) tick(); app.result = buildResult();
+        Object.assign(app, { P: keep.P, I: keep.I, D: keep.D }); app.on = keep.on; newRun(); syncInputs();
+      }
       if (q.has("finish")) { while (!app.sim.state.done) tick(); updatePanel(); drawAll(); app.result = buildResult(); $("showRes").disabled = false; showResult(); } }
   }
   // 檢查用：?audit=1 把每個情境 × 幾組設定跑完，結果寫進 <pre id="audit">（畫面上不會出現）
