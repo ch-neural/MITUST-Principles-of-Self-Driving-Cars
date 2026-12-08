@@ -157,9 +157,9 @@
     <div class="card pane" id="pane-set">
       <h3><span class="zh">設定</span><span class="vi">Cài đặt</span></h3>
       <div class="sl"><div class="lbl"><span><span class="zh">目標車速</span><span class="vi">Tốc độ mục tiêu</span></span><b id="tvV"></b></div><input id="tv" type="range" min="20" max="120" step="5"></div>
-      <div class="sl" id="sl-p"><div class="lbl"><span class="pc"><button class="tg on" id="tg-p" data-k="P">P</button> <span class="zh">看「現在差多少」</span><span class="vi">nhìn "bây giờ lệch bao nhiêu"</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
-      <div class="sl" id="sl-i"><div class="lbl"><span class="ic"><button class="tg on" id="tg-i" data-k="I">I</button> <span class="zh">把差「存起來」</span><span class="vi">"cộng dồn" phần lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"></div>
-      <div class="sl" id="sl-d"><div class="lbl"><span class="dc"><button class="tg on" id="tg-d" data-k="D">D</button> <span class="zh">看差「變多快」</span><span class="vi">nhìn lệch "đổi nhanh cỡ nào"</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
+      <div class="sl" id="sl-p"><div class="lbl"><span class="pc"><button class="tg on" id="tg-p" data-k="P">P</button> <span class="zh">看「現在差多少」</span><span class="vi">nhìn "bây giờ lệch bao nhiêu"</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"><div class="note" id="pHint" style="margin-top:2px"></div></div>
+      <div class="sl" id="sl-i"><div class="lbl"><span class="ic"><button class="tg on" id="tg-i" data-k="I">I</button> <span class="zh">把差「存起來」</span><span class="vi">"cộng dồn" phần lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"><div class="note" id="iHint" style="margin-top:2px"></div></div>
+      <div class="sl" id="sl-d"><div class="lbl"><span class="dc"><button class="tg on" id="tg-d" data-k="D">D</button> <span class="zh">看差「變多快」</span><span class="vi">nhìn lệch "đổi nhanh cỡ nào"</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"><div class="note" id="dHint" style="margin-top:2px"></div></div>
       <div class="note"><span class="zh">按 P、I、D 的按鈕可以個別關掉或打開；開車中也可以切換、拉旋鈕，馬上生效。方向盤這一階段自動跟著路走。</span><span class="vi">Bấm nút P, I, D để tắt hoặc bật từng phần; khi xe đang chạy cũng có thể bật/tắt và kéo núm, có tác dụng liền. Giai đoạn này vô lăng tự bám theo đường.</span></div>
     </div>
   </div>
@@ -764,10 +764,14 @@
   }
   function labels() {
     $("tvV").textContent = isSlide() ? T("90 km/h（投影片情境固定）", "90 km/h (cố định như slide)") : app.vUser + " km/h";
-    const g1 = (app.P * 1000 / KMH / C.FMAX * 100).toFixed(1);
-    $("pV").textContent = app.P.toFixed(1) + T(`（慢 1 公里，油門多 ${g1}%）`, ` (chậm 1 km/h thì ga thêm ${g1}%)`);
-    $("iV").textContent = app.I.toFixed(2); $("dV").textContent = app.D.toFixed(2);
-    for (const k of ["P", "I", "D"]) { const lk = k.toLowerCase(); $("tg-" + lk).classList.toggle("on", app.on[k]); $("sl-" + lk).classList.toggle("off", !app.on[k]); if (!app.on[k]) $(lk + "V").textContent = T("關", "tắt"); }
+    const pc1 = (x) => (x * 1000 / KMH / C.FMAX * 100).toFixed(1);   // 份量換成「每 1 公里（或每 1 公里×秒、每 1 公里／秒）幾 % 油門」
+    $("pV").textContent = T("份量 ", "mức ") + app.P.toFixed(1);
+    $("iV").textContent = T("份量 ", "mức ") + app.I.toFixed(2);
+    $("dV").textContent = T("份量 ", "mức ") + app.D.toFixed(2);
+    $("pHint").textContent = T(`每慢 1 公里，P 就多踩 ${pc1(app.P)}% 油門`, `Cứ chậm 1 km/h thì P đạp thêm ${pc1(app.P)}% ga`);
+    $("iHint").textContent = T(`每慢 1 公里、持續 1 秒，存錢筒多存 ${pc1(app.I)}% 油門`, `Cứ chậm 1 km/h trong 1 giây thì I cộng thêm ${pc1(app.I)}% ga`);
+    $("dHint").textContent = T(`差距每秒縮小 1 公里，D 就往回扣 ${pc1(app.D)}%`, `Lệch giảm 1 km/h mỗi giây thì D kéo lại ${pc1(app.D)}%`);
+    for (const k of ["P", "I", "D"]) { const lk = k.toLowerCase(); $("tg-" + lk).classList.toggle("on", app.on[k]); $("sl-" + lk).classList.toggle("off", !app.on[k]); if (!app.on[k]) { $(lk + "V").textContent = T("關", "tắt"); $(lk + "Hint").textContent = T("關掉了，不出力（數值保留，再按一次就打開）", "Đang tắt, không ra lực (giá trị vẫn giữ, bấm lại để bật)"); } }
   }
   function renderEnvs() {
     const box = $("envs"); box.innerHTML = "";
