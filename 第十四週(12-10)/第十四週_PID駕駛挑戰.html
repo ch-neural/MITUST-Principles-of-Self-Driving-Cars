@@ -371,10 +371,11 @@
 
   function loadInitial() {
     const h = location.hash.startsWith("#s=") ? LM.decodeState(location.hash.slice(3)) : null;
-    if (h) { Object.assign(app, { blocks: h.blocks, vUser: h.vUser || 60, P: h.P || 0, I: h.I || 0, D: h.D || 0, preset: LM.PRESETS[h.preset] ? h.preset : "custom" }); setOnFrom(h.on); return; }
-    try { const s = JSON.parse(localStorage.getItem("w14lab") || "null"); const o = s && LM.decodeState(LM.encodeState(s)); if (o) { Object.assign(app, { blocks: o.blocks, vUser: o.vUser || 60, P: o.P || 0, I: o.I || 0, D: o.D || 0, preset: o.preset || "custom" }); setOnFrom(s.on); return; } } catch (e) {}
+    if (h) { Object.assign(app, { blocks: h.blocks, vUser: h.vUser || 60, P: h.P || 0, I: h.I || 0, D: h.D || 0, preset: LM.PRESETS[h.preset] ? h.preset : "custom" }); setOnFrom(h.on); freshBlocks(); return; }
+    try { const s = JSON.parse(localStorage.getItem("w14lab") || "null"); const o = s && LM.decodeState(LM.encodeState(s)); if (o) { Object.assign(app, { blocks: o.blocks, vUser: o.vUser || 60, P: o.P || 0, I: o.I || 0, D: o.D || 0, preset: o.preset || "custom" }); setOnFrom(s.on); freshBlocks(); return; } } catch (e) {}
     applyPreset("slide", true);
   }
+  function freshBlocks() { const p = LM.PRESETS[app.preset]; if (p) { app.blocks = p.blocks.map((b) => Object.assign({}, b)); if (app.preset === "slide") app.vUser = 90; } }
   function save() { try { localStorage.setItem("w14lab", JSON.stringify(curState())); } catch (e) {} }
   function curState() { return { blocks: app.blocks, vUser: app.vUser, P: app.P, I: app.I, D: app.D, preset: app.preset, on: Object.assign({}, app.on) }; }
   function setOnFrom(o) { app.on = o && typeof o === "object" ? { P: !!o.P, I: !!o.I, D: !!o.D } : { P: app.P > 0, I: app.I > 0, D: app.D > 0 }; }
@@ -444,6 +445,8 @@
     const grade = (v, zh, vi, szh, svi) => `<div class="grade"><div class="m" style="color:${col[v]}">${mark[v]}</div><div class="t">${T(zh, vi)}</div><div class="s">${T(szh, svi)}</div></div>`;
     let h = `<div class="cfg">${T("這一趟的設定：", "Cài đặt lần này: ")}${r.cfg}${r.changed ? T("（中途改過）", " (đã đổi giữa chừng)") : ""}</div>`;
     h += `<div class="grades">${(r.se !== null ? grade(r.g.acc, "準", "Chính xác", `跑穩後還差 ${f(r.se)} 公里`, `lệch khi đã chạy ổn định ${f(r.se)} km/h`) : grade(r.g.acc, "準", "Chính xác", `平均差 ${f(r.track)} 公里`, `lệch trung bình ${f(r.track)} km/h`))}${grade(r.g.stab, "穩", "Ổn định", `衝過頭 ${f(r.over)}・晃 ${r.osc} 次`, `vượt ${f(r.over)} · lắc ${r.osc} lần`)}${grade(r.g.comf, "舒服", "Êm", `咖啡剩 ${Math.round(r.cup)}%`, `cà phê còn ${Math.round(r.cup)}%`)}</div>`;
+    h += `<div class="note" style="margin:-4px 0 8px">${T("✔ 好　△ 還可以　✘ 要改進。準：跑穩後還差 < 0.3 公里 ✔、< 1 △（沒有穩定路段時看平均差：< 1 ✔、< 2.5 △）；穩：衝過頭 < 1 公里且晃 ≤ 2 次 ✔、衝過頭 < 2.5 且晃 ≤ 6 次 △；舒服：咖啡剩 ≥ 95% ✔、≥ 80% △。",
+      "✔ tốt　△ tạm được　✘ cần cải thiện. Chính xác: lệch khi đã ổn định < 0,3 km/h ✔, < 1 △ (không có đoạn ổn định thì xem lệch trung bình: < 1 ✔, < 2,5 △); Ổn định: vượt < 1 km/h và lắc ≤ 2 lần ✔, vượt < 2,5 và lắc ≤ 6 lần △; Êm: cà phê còn ≥ 95% ✔, ≥ 80% △.")}</div>`;
     const row = (zh, vi, a, b) => `<tr><td>${T(zh, vi)}</td><td>${a}</td>${prev ? `<td>${b}</td>` : ""}</tr>`;
     const P = prev || {};
     h += `<table class="rt"><tr><th></th><th>${T("這一趟", "Lần này")}</th>${prev ? `<th>${T("上一趟", "Lần trước")}</th>` : ""}</tr>`;
@@ -513,8 +516,9 @@
     if (prev) {
       const better = (a, b) => (a < b - 0.2 ? T("變好", "tốt hơn") : (a > b + 0.2 ? T("變差", "kém hơn") : T("差不多", "gần như nhau")));
       const a1 = r.se !== null ? r.se : r.track, a0 = prev.se !== null && prev.se !== undefined ? prev.se : prev.track;
-      out.push(T(`和上一趟（${prev.cfg}）比：跑穩後的差${better(a1, a0)}、衝過頭${better(r.over, prev.over)}、咖啡${r.cup > prev.cup + 2 ? "灑得比較少" : (r.cup < prev.cup - 2 ? "灑得比較多" : "差不多")}。`,
-        `So với lần trước (${prev.cfg}): độ lệch ${better(a1, a0)}, vượt quá ${better(r.over, prev.over)}, cà phê ${r.cup > prev.cup + 2 ? "đổ ít hơn" : (r.cup < prev.cup - 2 ? "đổ nhiều hơn" : "gần như nhau")}.`));
+      const wz = r.se !== null ? "跑穩後的差" : "平均差", wv = r.se !== null ? "lệch khi đã ổn định" : "lệch trung bình";
+      out.push(T(`和上一趟（${prev.cfg}）比：${wz}${better(a1, a0)}、衝過頭${better(r.over, prev.over)}、咖啡${r.cup > prev.cup + 2 ? "灑得比較少" : (r.cup < prev.cup - 2 ? "灑得比較多" : "差不多")}。`,
+        `So với lần trước (${prev.cfg}): ${wv} ${better(a1, a0)}, vượt quá ${better(r.over, prev.over)}, cà phê ${r.cup > prev.cup + 2 ? "đổ ít hơn" : (r.cup < prev.cup - 2 ? "đổ nhiều hơn" : "gần như nhau")}.`));
     }
     if (r.changed) out.push(T("這一趟中途改過設定，上面的數字是前後混在一起的；要比較，最好一趟只用一組設定。", "Lần này đã đổi cài đặt giữa chừng nên số liệu bị trộn; muốn so sánh thì mỗi lần chỉ dùng một bộ cài đặt."));
     return out;
