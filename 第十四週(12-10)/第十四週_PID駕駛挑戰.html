@@ -60,6 +60,23 @@
   .expl .it:last-child{border-bottom:0}
   .expl .h{font-weight:800}
   .expl .n{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+  .tg{padding:3px 10px;border-radius:7px;font-weight:800;font-size:13px;min-width:46px}
+  .tg.on{background:currentColor}
+  .pc .tg.on{background:var(--amber);color:#10203a} .ic .tg.on{background:var(--purple);color:#1d1033} .dc .tg.on{background:var(--teal);color:#06231f}
+  .tg:not(.on){background:transparent;border:2px dashed #5d7593;color:var(--mute);text-decoration:line-through}
+  .sl.off input{opacity:.35}
+  #result{position:fixed;inset:0;background:rgba(5,10,20,.75);display:none;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;z-index:20}
+  #result .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:620px;width:100%;padding:16px;margin:auto}
+  .rhead{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:8px}
+  .rhead button{background:transparent;font-size:18px;padding:2px 8px}
+  .grades{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px}
+  .grade{background:#0f2036;border-radius:10px;padding:8px;text-align:center}
+  .grade .m{font-size:26px} .grade .t{font-weight:800} .grade .s{font-size:12px;color:var(--mute)}
+  .rt{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}
+  .rt th,.rt td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:right} .rt th:first-child,.rt td:first-child{text-align:left}
+  .rt th{color:var(--mute);font-weight:600}
+  .diag{margin:8px 0 0;padding-left:18px;line-height:1.55;font-size:14px} .diag li{margin:4px 0}
+  .cfg{font-size:13px;color:var(--mute);margin-bottom:6px}
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
   #envToggle,#tabbar{display:none}
@@ -106,6 +123,7 @@
     <button id="go" class="go"></button>
     <button id="slow"></button>
     <button id="reset"><span class="zh">重來</span><span class="vi">Làm lại</span></button>
+    <button id="showRes" disabled><span class="zh">結果分析</span><span class="vi">Phân tích kết quả</span></button>
     <span id="msg" class="lbl2"></span>
   </div>
   <div class="row" id="stepRow">
@@ -139,10 +157,10 @@
     <div class="card pane" id="pane-set">
       <h3><span class="zh">設定</span><span class="vi">Cài đặt</span></h3>
       <div class="sl"><div class="lbl"><span><span class="zh">目標車速</span><span class="vi">Tốc độ mục tiêu</span></span><b id="tvV"></b></div><input id="tv" type="range" min="20" max="120" step="5"></div>
-      <div class="sl"><div class="lbl"><span class="pc"><b>P</b> <span class="zh">看「現在差多少」</span><span class="vi">nhìn "bây giờ lệch bao nhiêu"</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
-      <div class="sl"><div class="lbl"><span class="ic"><b>I</b> <span class="zh">把差「存起來」</span><span class="vi">"cộng dồn" phần lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"></div>
-      <div class="sl"><div class="lbl"><span class="dc"><b>D</b> <span class="zh">看差「變多快」</span><span class="vi">nhìn lệch "đổi nhanh cỡ nào"</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
-      <div class="note"><span class="zh">開車中也可以拉，馬上生效。方向盤這一階段自動跟著路走。</span><span class="vi">Có thể kéo ngay khi xe đang chạy, có tác dụng liền. Giai đoạn này vô lăng tự bám theo đường.</span></div>
+      <div class="sl" id="sl-p"><div class="lbl"><span class="pc"><button class="tg on" id="tg-p" data-k="P">P</button> <span class="zh">看「現在差多少」</span><span class="vi">nhìn "bây giờ lệch bao nhiêu"</span></span><b id="pV"></b></div><input id="p" type="range" min="0" max="12" step="0.1"></div>
+      <div class="sl" id="sl-i"><div class="lbl"><span class="ic"><button class="tg on" id="tg-i" data-k="I">I</button> <span class="zh">把差「存起來」</span><span class="vi">"cộng dồn" phần lệch</span></span><b id="iV"></b></div><input id="i" type="range" min="0" max="4" step="0.05"></div>
+      <div class="sl" id="sl-d"><div class="lbl"><span class="dc"><button class="tg on" id="tg-d" data-k="D">D</button> <span class="zh">看差「變多快」</span><span class="vi">nhìn lệch "đổi nhanh cỡ nào"</span></span><b id="dV"></b></div><input id="d" type="range" min="0" max="4" step="0.05"></div>
+      <div class="note"><span class="zh">按 P、I、D 的按鈕可以個別關掉或打開；開車中也可以切換、拉旋鈕，馬上生效。方向盤這一階段自動跟著路走。</span><span class="vi">Bấm nút P, I, D để tắt hoặc bật từng phần; khi xe đang chạy cũng có thể bật/tắt và kéo núm, có tác dụng liền. Giai đoạn này vô lăng tự bám theo đường.</span></div>
     </div>
   </div>
   <div class="card pane" id="pane-explain" style="margin-top:10px">
@@ -152,6 +170,11 @@
   </div>
   <div class="note" style="margin-top:10px"><span class="zh">示意：簡化的車輛模型（1500 kg），和第 14 週投影片用的是同一個；不是某一台真車的數據。</span><span class="vi">Minh họa: mô hình xe đơn giản (1500 kg), giống mô hình trong slide tuần 14; không phải số liệu của một chiếc xe thật.</span></div>
 </div>
+<div id="result"><div class="rbox">
+  <div class="rhead"><b><span class="zh">結果分析</span><span class="vi">Phân tích kết quả</span></b><button id="rClose">✕</button></div>
+  <div id="rBody"></div>
+  <div class="row" style="margin-top:12px"><button id="rAgain" class="go"><span class="zh">換個設定再跑一次</span><span class="vi">Đổi cài đặt rồi chạy lại</span></button><button id="rClose2"><span class="zh">關閉</span><span class="vi">Đóng</span></button></div>
+</div></div>
 <div id="toast"></div>
 <script>// 控制實驗室：模型（路線、規劃速度、車速 PID 模擬、分享編碼）。純函式，node 與瀏覽器共用。
 // 車速核心逐行照 src/sim14.py 的 sim_speed() 與 pid()，數字和第 14 週投影片一致。
@@ -255,6 +278,9 @@
       st.s += st.v * DT; st.t += DT;
       Object.assign(st, { a, u: un, uP, uI, uD, vref, e, res: { air, roll, grade: grav } });
       if (road && st.s >= road.len) st.done = true;
+      // 車子停住（幾乎不動超過 3 秒）或跑太久（10 分鐘），這一趟就結束，免得永遠跑不完
+      st.slowT = st.v < 0.3 ? (st.slowT || 0) + DT : 0;
+      if (!st.done && (st.slowT > 3 || st.t > 600)) { st.done = true; st.stalled = true; }
     }
     return {
       state: st, road, step,
@@ -299,8 +325,8 @@
       blocks: [S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S] },
     hairpin: { icon: "↩️", zh: "髮夾彎：下坡接急彎", vi: "Cua tay áo: xuống dốc rồi cua gắt", vUser: 60, v0: 40, P: 2, I: 0.5, D: 0.5,
       blocks: [S, { t: "D", v: "6" }, { t: "L", v: "sharp" }, { t: "L", v: "sharp" }, { t: "U", v: "6" }, S] },
-    highway: { icon: "🛣️", zh: "高速公路：長直線＋緩彎", vi: "Cao tốc: đường thẳng dài, cua nhẹ", vUser: 100, v0: 80, P: 2, I: 0.5, D: 0.5,
-      blocks: [S, S, S, { t: "L", v: "soft" }, S, S, S, { t: "R", v: "soft" }, S, S, S] },
+    highway: { icon: "🛣️", zh: "高速公路：很長的直線＋緩彎", vi: "Cao tốc: đường thẳng dài, cua nhẹ", vUser: 100, v0: 80, P: 2, I: 0.5, D: 0.5,
+      blocks: [S, S, S, S, S, S, S, S, { t: "L", v: "soft" }, S, S, S, S, S, S, S, S, { t: "R", v: "soft" }, S, S, S, S] },
     steep: { icon: "🧗", zh: "長陡坡：6% 上坡再下坡", vi: "Dốc dài 6%: lên rồi xuống", vUser: 80, v0: 60, P: 2, I: 0, D: 0,
       blocks: [S, S, { t: "U", v: "6" }, { t: "U", v: "6" }, { t: "U", v: "6" }, S, { t: "D", v: "6" }, { t: "D", v: "6" }, S, S] },
   };
@@ -320,7 +346,8 @@
   // ───────── 狀態
   const app = { preset: "slide", blocks: [], vUser: 90, P: 0.8, I: 0, D: 0, curve: "soft", grade: "3",
     running: false, timeScale: 3, sim: null, road: null, trace: [], runs: [], cup: 100, phi: 0, dphi: 0, spilling: false,
-    coachDone: {}, coachT: 0, flags: {}, lastReal: 0, hist: [], stepSize: 0.1, lastExplain: 0, goState: "start", msgKey: "" };
+    coachDone: {}, coachT: 0, flags: {}, lastReal: 0, hist: [], stepSize: 0.1, lastExplain: 0, goState: "start", msgKey: "", on: { P: true, I: false, D: false }, m: null, result: null };
+  const eff = (k) => (app.on[k] ? app[k] : 0);
   app.lang = (() => { const q = new URLSearchParams(location.search).get("lang"); if (q === "vi" || q === "zh") return q; try { return localStorage.getItem("w14lang") || "zh"; } catch (e) { return "zh"; } })();
   const T = (zh, vi) => (app.lang === "vi" ? vi : zh);
   function applyLang() {
@@ -335,6 +362,7 @@
     empty: ["這條路是空的，請選一個環境。", "Đường đang trống, hãy chọn một môi trường."],
     pause: ["暫停中：可以用「上一格、下一格」一格一格看。", "Đang tạm dừng: dùng «Khung trước / Khung sau» để xem từng khung."],
     done: ["到終點了！換個設定再跑一次，淡線會留著比較。", "Tới đích rồi! Đổi cài đặt rồi chạy lại, đường mờ sẽ giữ lại để so sánh."],
+    stalled: ["車子停在半路了，換個設定再跑一次。", "Xe dừng giữa đường rồi, hãy đổi cài đặt và chạy lại."],
   };
   function setMsg(k) { app.msgKey = k; $("msg").textContent = T(...MSG[k]); }
   function goLabel(st) { if (st) app.goState = st; const L = { start: ["開車 ▶", "Chạy ▶"], pause: ["暫停 ⏸", "Tạm dừng ⏸"], cont: ["繼續 ▶", "Tiếp tục ▶"], again: ["再跑一次 ▶", "Chạy lại ▶"] }[app.goState]; $("go").textContent = T(...L); }
@@ -342,26 +370,29 @@
 
   function loadInitial() {
     const h = location.hash.startsWith("#s=") ? LM.decodeState(location.hash.slice(3)) : null;
-    if (h) { Object.assign(app, { blocks: h.blocks, vUser: h.vUser || 60, P: h.P || 0, I: h.I || 0, D: h.D || 0, preset: LM.PRESETS[h.preset] ? h.preset : "custom" }); return; }
-    try { const s = JSON.parse(localStorage.getItem("w14lab") || "null"); const o = s && LM.decodeState(LM.encodeState(s)); if (o) { Object.assign(app, { blocks: o.blocks, vUser: o.vUser || 60, P: o.P || 0, I: o.I || 0, D: o.D || 0, preset: o.preset || "custom" }); return; } } catch (e) {}
+    if (h) { Object.assign(app, { blocks: h.blocks, vUser: h.vUser || 60, P: h.P || 0, I: h.I || 0, D: h.D || 0, preset: LM.PRESETS[h.preset] ? h.preset : "custom" }); setOnFrom(h.on); return; }
+    try { const s = JSON.parse(localStorage.getItem("w14lab") || "null"); const o = s && LM.decodeState(LM.encodeState(s)); if (o) { Object.assign(app, { blocks: o.blocks, vUser: o.vUser || 60, P: o.P || 0, I: o.I || 0, D: o.D || 0, preset: o.preset || "custom" }); setOnFrom(s.on); return; } } catch (e) {}
     applyPreset("slide", true);
   }
   function save() { try { localStorage.setItem("w14lab", JSON.stringify(curState())); } catch (e) {} }
-  function curState() { return { blocks: app.blocks, vUser: app.vUser, P: app.P, I: app.I, D: app.D, preset: app.preset }; }
+  function curState() { return { blocks: app.blocks, vUser: app.vUser, P: app.P, I: app.I, D: app.D, preset: app.preset, on: Object.assign({}, app.on) }; }
+  function setOnFrom(o) { app.on = o && typeof o === "object" ? { P: !!o.P, I: !!o.I, D: !!o.D } : { P: app.P > 0, I: app.I > 0, D: app.D > 0 }; }
   function isSlide() { return app.preset === "slide"; }
   function applyPreset(k, quiet) {
     const p = LM.PRESETS[k]; if (!p) return;
-    app.preset = k; app.blocks = p.blocks.map((b) => Object.assign({}, b)); app.vUser = p.vUser; app.P = p.P; app.I = p.I; app.D = p.D;
+    app.preset = k; app.blocks = p.blocks.map((b) => Object.assign({}, b)); app.vUser = p.vUser; app.P = p.P; app.I = p.I; app.D = p.D; setOnFrom(null);
     if (!quiet) { app.runs = []; syncInputs(); newRun(); }
   }
 
   // ───────── 一趟
   function newRun() {
     app.running = false; goLabel("start");
-    if (app.trace.length > 20) { app.runs.unshift({ pts: app.trace, label: `P ${app.P} I ${app.I} D ${app.D}` }); app.runs = app.runs.slice(0, 3); }
+    if (app.trace.length > 20) { app.runs.unshift({ pts: app.trace, label: cfgLabel(), res: app.result }); app.runs = app.runs.slice(0, 3); }
+    app.result = null; $("showRes").disabled = true;
     app.road = LM.buildRoad(app.blocks, isSlide() ? { step: true } : {});
     const v0 = isSlide() ? 75.6 : (LM.PRESETS[app.preset] ? LM.PRESETS[app.preset].v0 : Math.min(30, app.vUser));
-    app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: app.P, I: app.I, D: app.D }) : null;
+    app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: eff("P"), I: eff("I"), D: eff("D") }) : null;
+    app.m = { abs: { flat: [0, 0], up: [0, 0], down: [0, 0], curve: [0, 0] }, st: { flat: [0, 0], up: [0, 0], down: [0, 0] }, over: 0, curveOver: 0, under: 0, osc: 0, sign: 0, reachT: null, lastRef: null, constSince: 0, cat: null, catSince: 0, changed: false, startE: app.sim ? app.sim.state.e * KMH : 0 };
     app.trace = []; app.hist = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
     $("go").disabled = !app.sim; setMsg(app.sim ? "" : "empty");
     if (app.sim) pushHist(); save(); drawAll(); updatePanel(); explain(true); stepButtons();
@@ -378,7 +409,89 @@
     const sl = Math.abs(app.phi - eq) * 180 / Math.PI;
     app.spilling = sl > SPILL && app.cup > 0; if (app.spilling) app.cup = Math.max(0, app.cup - (sl - SPILL) * 1.6 * C.DT);
     if (Math.round(st.t / C.DT) % 10 === 0) { app.trace.push([st.s, st.v * KMH, st.vref * KMH]); pushHist(); }
-    coachCheck(st);
+    coachCheck(st); measure(st);
+  }
+  // ───────── 結果分析用的紀錄
+  function measure(st) {
+    const m = app.m, eK = st.e * KMH, smp = app.road.sample(st.s);
+    const cat = isFinite(smp.limit) ? "curve" : (smp.grade > 0.005 ? "up" : (smp.grade < -0.005 ? "down" : "flat"));
+    m.abs[cat][0] += Math.abs(eK); m.abs[cat][1]++;
+    if (m.lastRef !== null && Math.abs(st.vref - m.lastRef) > 1e-4) m.constSince = st.t; m.lastRef = st.vref;
+    if (cat !== m.cat) { m.cat = cat; m.catSince = st.t; }          // 換了路段（平路／上坡／下坡／彎）就重新算
+    const calm = Math.min(st.t - m.constSince, st.t - m.catSince);   // 目標和坡度都沒變多久了
+    if (cat !== "curve" && st.t > 5 && calm > 4) { m.st[cat][0] += eK; m.st[cat][1]++; }
+    if (st.t > 1 && (cat === "flat" || cat === "up") && calm > 1) m.over = Math.max(m.over, -eK);
+    if (cat === "curve") m.curveOver = Math.max(m.curveOver, -eK);
+    if (st.t > 8 && cat !== "curve") m.under = Math.max(m.under, eK);
+    const sg = eK > 0.3 ? 1 : (eK < -0.3 ? -1 : 0);
+    if (sg) { if (m.sign && sg !== m.sign && calm > 3) m.osc++; m.sign = sg; }  // 只在目標、坡度都不變時算「晃」
+    if (m.reachT === null && st.t > 0.5 && Math.abs(eK) < 0.5) m.reachT = st.t;
+  }
+  const cfgLabel = () => ["P", "I", "D"].map((k) => app.on[k] ? `${k} ${app[k]}` : `${k} ${T("關", "tắt")}`).join("　");
+  function buildResult() {
+    const m = app.m, avg = (a) => (a[1] ? a[0] / a[1] : null);
+    const st = { flat: avg(m.st.flat), up: avg(m.st.up), down: avg(m.st.down) };
+    const seVals = Object.values(st).filter((x) => x !== null).map(Math.abs), se = seVals.length ? Math.max(...seVals) : null;
+    const all = ["flat", "up", "down", "curve"].reduce((a, k) => [a[0] + m.abs[k][0], a[1] + m.abs[k][1]], [0, 0]), track = all[1] ? all[0] / all[1] : 0;
+    return { cfg: cfgLabel(), on: Object.assign({}, app.on), P: eff("P"), I: eff("I"), D: eff("D"), st, se, track, over: Math.max(0, m.over), curveOver: Math.max(0, m.curveOver), under: Math.max(0, m.under), osc: m.osc, reachT: m.reachT, cup: app.cup, changed: m.changed, stalled: !!app.sim.state.stalled,
+      g: { acc: se !== null ? (se < 0.3 ? 2 : (se < 1 ? 1 : 0)) : (track < 1 ? 2 : (track < 2.5 ? 1 : 0)), stab: (m.over < 1 && m.osc <= 2) ? 2 : ((m.over < 2.5 && m.osc <= 6) ? 1 : 0), comf: app.cup >= 95 ? 2 : (app.cup >= 80 ? 1 : 0) } };
+  }
+  function showResult() {
+    const r = app.result; if (!r) return;
+    const prev = app.runs[0] && app.runs[0].res, f = (x) => (x === null || x === undefined ? "–" : (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1));
+    const mark = ["✘", "△", "✔"], col = ["var(--red)", "var(--amber)", "var(--green)"];
+    const grade = (v, zh, vi, szh, svi) => `<div class="grade"><div class="m" style="color:${col[v]}">${mark[v]}</div><div class="t">${T(zh, vi)}</div><div class="s">${T(szh, svi)}</div></div>`;
+    let h = `<div class="cfg">${T("這一趟的設定：", "Cài đặt lần này: ")}${r.cfg}${r.changed ? T("（中途改過）", " (đã đổi giữa chừng)") : ""}</div>`;
+    h += `<div class="grades">${(r.se !== null ? grade(r.g.acc, "準", "Chính xác", `停下來差 ${f(r.se)} 公里`, `lệch khi ổn định ${f(r.se)} km/h`) : grade(r.g.acc, "準", "Chính xác", `平均差 ${f(r.track)} 公里`, `lệch trung bình ${f(r.track)} km/h`))}${grade(r.g.stab, "穩", "Ổn định", `衝過頭 ${f(r.over)}・晃 ${r.osc} 次`, `vượt ${f(r.over)} · lắc ${r.osc} lần`)}${grade(r.g.comf, "舒服", "Êm", `咖啡剩 ${Math.round(r.cup)}%`, `cà phê còn ${Math.round(r.cup)}%`)}</div>`;
+    const row = (zh, vi, a, b) => `<tr><td>${T(zh, vi)}</td><td>${a}</td>${prev ? `<td>${b}</td>` : ""}</tr>`;
+    const P = prev || {};
+    h += `<table class="rt"><tr><th></th><th>${T("這一趟", "Lần này")}</th>${prev ? `<th>${T("上一趟", "Lần trước")}</th>` : ""}</tr>`;
+    if (prev) h += row("設定", "Cài đặt", r.cfg, P.cfg);
+    h += row("平路停下來差（公里）", "Đường bằng: lệch khi ổn định (km/h)", f(r.st.flat), f(P.st && P.st.flat));
+    h += row("上坡停下來差", "Lên dốc: lệch khi ổn định", f(r.st.up), f(P.st && P.st.up));
+    h += row("下坡停下來差", "Xuống dốc: lệch khi ổn định", f(r.st.down), f(P.st && P.st.down));
+    h += row("全程平均差", "Lệch trung bình cả quãng", f(r.track), f(P.track));
+    h += row("最大衝過頭（平路、上坡）", "Vượt quá lớn nhất (đường bằng, lên dốc)", f(r.over), f(P.over));
+    h += row("最大落後", "Chậm hơn lớn nhất", f(r.under), f(P.under));
+    h += row("晃了幾次", "Số lần lắc", r.osc, P.osc ?? "–");
+    h += row("第一次到目標（秒）", "Lần đầu tới mục tiêu (giây)", f(r.reachT), f(P.reachT));
+    h += row("進彎時比目標快", "Vào cua nhanh hơn mục tiêu", f(r.curveOver), f(P.curveOver));
+    h += row("咖啡剩下", "Cà phê còn", Math.round(r.cup) + "%", P.cup !== undefined ? Math.round(P.cup) + "%" : "–");
+    h += `</table><div class="note">${T("「停下來差」＝目標不變、跑穩了以後，平均還差多少（正的＝慢了）。空白＝這條路沒有這種路段。", "«Lệch khi ổn định» = khi mục tiêu không đổi và xe đã chạy ổn định, trung bình còn lệch bao nhiêu (dương = chậm hơn). Trống = đường này không có đoạn như vậy.")}</div>`;
+    h += `<b style="display:block;margin-top:10px">${T("為什麼會這樣？", "Vì sao lại như vậy?")}</b><ul class="diag">${diagnose(r, prev).map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    $("rBody").innerHTML = h; $("result").style.display = "flex";
+  }
+  function diagnose(r, prev) {
+    const out = [], f = (x) => (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1), up = r.st.up, fl = r.st.flat;
+    if (!r.on.P && !r.on.I && !r.on.D) return [T("P、I、D 都關掉了：沒有人踩油門，車子只靠慣性，慢慢變慢，最後停在半路。先打開 P 試試。", "P, I, D đều tắt: không ai đạp ga, xe chỉ chạy theo quán tính, chậm dần rồi dừng giữa đường. Hãy bật P trước.")];
+    if (r.stalled) out.push(T("車子在半路停住了，沒有開到終點：推的力一直比阻力小。", "Xe dừng lại giữa đường, không tới được đích: lực đẩy luôn nhỏ hơn lực cản."));
+    if (!r.on.P && r.on.I) out.push(T("沒有 P：只靠 I 慢慢存，差剛出現時反應很慢，追上以後又容易衝過頭。", "Không có P: chỉ nhờ I cộng dồn từ từ, khi mới lệch thì phản ứng rất chậm, đuổi kịp rồi lại dễ vượt quá."));
+    if (r.se === null) out.push(T(`這條路的目標車速一直在變（起步加速或彎道），沒有「跑穩」的路段，所以「準」看的是全程平均差：${f(r.track)} 公里。回授要等差出現才修，所以總是追在目標後面一點。`,
+      `Tốc độ mục tiêu của đường này thay đổi liên tục (tăng tốc lúc đầu hoặc vào cua), không có đoạn «chạy ổn định», nên «chính xác» dùng lệch trung bình cả quãng: ${f(r.track)} km/h. Hồi tiếp phải đợi có lệch mới sửa, nên luôn đuổi theo sau mục tiêu một chút.`));
+    if (!r.on.I && r.se !== null && r.se >= 0.3) out.push(T(`沒有 I：跑穩以後${fl !== null ? `平路還差 ${f(fl)} 公里` : ""}${up !== null ? `、上坡差 ${f(up)} 公里` : ""}。P 要「有差」才會推，所以一定停在差一點的地方（穩態誤差）；上坡阻力大，差更多。→ 打開 I 試試。`,
+      `Không có I: khi đã ổn định${fl !== null ? ` đường bằng vẫn lệch ${f(fl)} km/h` : ""}${up !== null ? `, lên dốc lệch ${f(up)} km/h` : ""}. P phải «có lệch» mới đẩy, nên luôn dừng ở chỗ lệch một chút (sai số xác lập); lên dốc lực cản lớn nên lệch nhiều hơn. → Hãy bật I.`));
+    if (!r.on.I && r.st.down !== null && r.st.down < -0.3) out.push(T(`下坡反過來：重力往前推，車子比目標快 ${f(-r.st.down)} 公里。P 也要「有差」才會煞車，所以停在快一點的地方。`, `Xuống dốc thì ngược lại: trọng lực đẩy tới, xe nhanh hơn mục tiêu ${f(-r.st.down)} km/h. P cũng phải «có lệch» mới phanh, nên dừng ở chỗ nhanh hơn một chút.`));
+    if (r.on.I && r.se !== null && r.se >= 0.3) out.push(T(`有 I，可是還差 ${f(r.se)} 公里：這條路平穩的路段太短，I 還沒存夠（或還沒把多存的放掉），路段就換了。I 要時間，愈小愈慢。`, `Có I nhưng vẫn lệch ${f(r.se)} km/h: đoạn đường ổn định quá ngắn, I chưa kịp cộng đủ (hoặc chưa kịp trả lại phần cộng dư) thì đã sang đoạn khác. I cần thời gian, càng nhỏ càng chậm.`));
+    if (r.on.I && r.se !== null && r.se < 0.3) out.push(T("有 I：差是 0 的時候，存錢筒裡存的還在繼續推，所以平路、上坡都回到目標。", "Có I: khi lệch bằng 0, phần đã cộng dồn vẫn tiếp tục đẩy, nên cả đường bằng lẫn lên dốc đều về đúng mục tiêu."));
+    if (r.over > 1.5) {
+      if (r.on.I && !r.on.D) out.push(T(`衝過頭 ${f(r.over)} 公里：I 在追的時候存了太多，到目標了還在推。→ 加一點 D，或把 I 調小。`, `Vượt quá ${f(r.over)} km/h: I cộng dồn quá nhiều lúc đuổi theo, tới mục tiêu rồi vẫn còn đẩy. → Thêm một chút D, hoặc giảm I.`));
+      else if (r.P >= 6) out.push(T(`衝過頭 ${f(r.over)} 公里：P 太大，加上油門慢半拍，力還沒到它就一直加。→ 把 P 調小，或加 D。`, `Vượt quá ${f(r.over)} km/h: P quá lớn, cộng thêm ga chậm nửa nhịp, lực chưa tới thì cứ tăng. → Giảm P, hoặc thêm D.`));
+      else out.push(T(`衝過頭 ${f(r.over)} 公里：油門慢半拍，力來的時候車速已經超過。`, `Vượt quá ${f(r.over)} km/h: ga chậm nửa nhịp, khi lực tới thì tốc độ đã vượt.`));
+    }
+    if (r.osc >= 4) out.push(T(`晃了 ${r.osc} 次：修得太猛（P 或 I 太大），每次都修過頭，再往回修。→ 調小 P 或 I，或加 D。`, `Lắc ${r.osc} lần: sửa quá mạnh (P hoặc I quá lớn), lần nào cũng sửa quá rồi lại sửa ngược. → Giảm P hoặc I, hoặc thêm D.`));
+    if (r.on.D && r.over < 1) out.push(T(`有 D：快到的時候看到差距縮得快，先往回扣，衝過頭只有 ${f(r.over)} 公里。`, `Có D: sắp tới thì thấy lệch giảm nhanh nên kéo lại trước, chỉ vượt ${f(r.over)} km/h.`));
+    if (r.on.D && r.D >= 2 && r.reachT !== null && r.reachT > 12) out.push(T(`D 很大：太早收油門，花了 ${f(r.reachT)} 秒才第一次到目標。D 太大，車子會變得很「保守」。`, `D rất lớn: nhả ga quá sớm, mất ${f(r.reachT)} giây mới tới mục tiêu lần đầu. D quá lớn làm xe trở nên «rụt rè».`));
+    if (r.curveOver > 2) out.push(T(`進彎時比目標快 ${f(r.curveOver)} 公里：規劃把目標降下來了，可是回授要等差出現才煞，慢半拍。第 1 節第 12 張的「前饋」，就是用來提早煞的。`, `Vào cua nhanh hơn mục tiêu ${f(r.curveOver)} km/h: kế hoạch đã hạ mục tiêu, nhưng hồi tiếp phải đợi có lệch mới phanh nên chậm nửa nhịp. «Tiền khiển» ở slide 12 tiết 1 dùng để phanh sớm.`));
+    if (r.cup < 95) out.push(T(`咖啡灑了 ${Math.round(100 - r.cup)}%：油門變化太突然（急動度）。P 太大或 D 太大，油門都會變得很猛。`, `Cà phê đổ ${Math.round(100 - r.cup)}%: ga thay đổi quá đột ngột (độ giật). P hoặc D quá lớn đều làm ga thay đổi mạnh.`));
+    if (r.g.acc === 2 && r.g.stab === 2 && r.g.comf === 2) out.push(T("很棒！又準、又穩、又舒服。可以換一個環境，看同一組設定還好不好用。", "Rất tốt! Vừa chính xác, vừa ổn định, vừa êm. Hãy thử môi trường khác xem bộ cài đặt này còn tốt không."));
+    if (prev) {
+      const better = (a, b) => (a < b - 0.2 ? T("變好", "tốt hơn") : (a > b + 0.2 ? T("變差", "kém hơn") : T("差不多", "gần như nhau")));
+      const a1 = r.se !== null ? r.se : r.track, a0 = prev.se !== null && prev.se !== undefined ? prev.se : prev.track;
+      out.push(T(`和上一趟（${prev.cfg}）比：差${better(a1, a0)}、衝過頭${better(r.over, prev.over)}、咖啡${r.cup > prev.cup + 2 ? "灑得比較少" : (r.cup < prev.cup - 2 ? "灑得比較多" : "差不多")}。`,
+        `So với lần trước (${prev.cfg}): độ lệch ${better(a1, a0)}, vượt quá ${better(r.over, prev.over)}, cà phê ${r.cup > prev.cup + 2 ? "đổ ít hơn" : (r.cup < prev.cup - 2 ? "đổ nhiều hơn" : "gần như nhau")}.`));
+    }
+    if (r.changed) out.push(T("這一趟中途改過設定，上面的數字是前後混在一起的；要比較，最好一趟只用一組設定。", "Lần này đã đổi cài đặt giữa chừng nên số liệu bị trộn; muốn so sánh thì mỗi lần chỉ dùng một bộ cài đặt."));
+    return out;
   }
 
   // ───────── 格放：每 0.1 秒存一份，往回看就讀回來
@@ -417,20 +530,20 @@
     // P
     const pp = P(I.kp / KMH);
     html += it("P 現在", "P hiện tại",
-      I.kp ? `差 ${n(f1(eK))} 公里 × 份量 ${n(app.P.toFixed(1))}（每差 1 公里 ${pp}）＝ ${dir(s.uP)} ${n(P(s.uP))}。差愈多踩愈多；差是 0 就完全不踩。` : `P 的份量是 0，不出力。`,
-      I.kp ? `Lệch ${n(f1(eK))} km/h × mức P ${n(app.P.toFixed(1))} (mỗi 1 km/h lệch là ${pp}) = ${dir(s.uP)} ${n(P(s.uP))}. Lệch càng nhiều đạp càng sâu; lệch bằng 0 thì không đạp gì.` : `Mức P bằng 0, không ra lực.`, "pc");
+      I.kp ? `差 ${n(f1(eK))} 公里 × 份量 ${n(eff("P").toFixed(1))}（每差 1 公里 ${pp}）＝ ${dir(s.uP)} ${n(P(s.uP))}。差愈多踩愈多；差是 0 就完全不踩。` : (app.on.P ? `P 的份量是 0，不出力。` : `P 關掉了，不出力。`),
+      I.kp ? `Lệch ${n(f1(eK))} km/h × mức P ${n(eff("P").toFixed(1))} (mỗi 1 km/h lệch là ${pp}) = ${dir(s.uP)} ${n(P(s.uP))}. Lệch càng nhiều đạp càng sâu; lệch bằng 0 thì không đạp gì.` : (app.on.P ? `Mức P bằng 0, không ra lực.` : `P đang tắt, không ra lực.`), "pc");
     // I
     const iSum = I.ki ? I.integ * KMH : 0, paused = I.ki && Math.abs(s.e) >= I.izone;
     html += it("I 存錢筒", "I cộng dồn",
-      I.ki ? `之前每一刻的差一直加起來，存了 ${n(f1(iSum))}（公里×秒）× 份量 ${n(app.I.toFixed(2))} ＝ ${dir(s.uI)} ${n(P(s.uI))}。慢了就存進去、快了就領出來；差是 0，存的還在，所以它會繼續推。${paused ? "現在差超過 7.2 公里，<b>先不存</b>，免得存太多（抗積分飽和）。" : ""}`
-        : `I 的份量是 0：沒有存錢筒，所以只要差是 0，就沒有人推（只有 P 會卡在差一點的地方）。`,
-      I.ki ? `Cộng dồn phần lệch của từng lúc trước đây, được ${n(f1(iSum))} (km/h × giây) × mức I ${n(app.I.toFixed(2))} = ${dir(s.uI)} ${n(P(s.uI))}. Chậm thì cộng vào, nhanh thì trừ ra; lệch bằng 0 thì phần đã cộng vẫn còn, nên nó tiếp tục đẩy.${paused ? " Bây giờ lệch quá 7,2 km/h nên <b>tạm không cộng</b>, để khỏi cộng quá nhiều (chống bão hòa tích phân)." : ""}`
-        : `Mức I bằng 0: không cộng dồn, nên hễ lệch bằng 0 là không ai đẩy (chỉ có P sẽ kẹt ở chỗ lệch một chút).`, "ic");
+      I.ki ? `之前每一刻的差一直加起來，存了 ${n(f1(iSum))}（公里×秒）× 份量 ${n(eff("I").toFixed(2))} ＝ ${dir(s.uI)} ${n(P(s.uI))}。慢了就存進去、快了就領出來；差是 0，存的還在，所以它會繼續推。${paused ? "現在差超過 7.2 公里，<b>先不存</b>，免得存太多（抗積分飽和）。" : ""}`
+        : `I ${app.on.I ? "的份量是 0" : "關掉了"}：沒有存錢筒，所以只要差是 0，就沒有人推（只有 P 會卡在差一點的地方）。`,
+      I.ki ? `Cộng dồn phần lệch của từng lúc trước đây, được ${n(f1(iSum))} (km/h × giây) × mức I ${n(eff("I").toFixed(2))} = ${dir(s.uI)} ${n(P(s.uI))}. Chậm thì cộng vào, nhanh thì trừ ra; lệch bằng 0 thì phần đã cộng vẫn còn, nên nó tiếp tục đẩy.${paused ? " Bây giờ lệch quá 7,2 km/h nên <b>tạm không cộng</b>, để khỏi cộng quá nhiều (chống bão hòa tích phân)." : ""}`
+        : `${app.on.I ? "Mức I bằng 0" : "I đang tắt"}: không cộng dồn, nên hễ lệch bằng 0 là không ai đẩy (chỉ có P sẽ kẹt ở chỗ lệch một chút).`, "ic");
     // D
     const dK = I.kd ? s.uD / I.kd * KMH : 0;
     html += it("D 變多快", "D đổi nhanh",
-      I.kd ? `差距每秒${dK < 0 ? "變小" : "變大"} ${n(f1(Math.abs(dK)))} 公里 × 份量 ${n(app.D.toFixed(2))} ＝ ${dir(s.uD)} ${n(P(s.uD))}。${dK < -0.05 ? "差距縮得快，表示快到了，先往回扣，免得衝過頭。" : (dK > 0.05 ? "差距變大，趕快多推一點。" : "差距沒什麼變化，D 幾乎不出力。")}` : `D 的份量是 0，不管速度變多快，它都不出力。`,
-      I.kd ? `Phần lệch mỗi giây ${dK < 0 ? "giảm" : "tăng"} ${n(f1(Math.abs(dK)))} km/h × mức D ${n(app.D.toFixed(2))} = ${dir(s.uD)} ${n(P(s.uD))}. ${dK < -0.05 ? "Lệch giảm nhanh nghĩa là sắp tới, nên kéo lại trước để khỏi vượt quá." : (dK > 0.05 ? "Lệch tăng lên, đẩy thêm ngay." : "Lệch hầu như không đổi, D gần như không ra lực.")}` : `Mức D bằng 0, tốc độ đổi nhanh cỡ nào nó cũng không ra lực.`, "dc");
+      I.kd ? `差距每秒${dK < 0 ? "變小" : "變大"} ${n(f1(Math.abs(dK)))} 公里 × 份量 ${n(eff("D").toFixed(2))} ＝ ${dir(s.uD)} ${n(P(s.uD))}。${dK < -0.05 ? "差距縮得快，表示快到了，先往回扣，免得衝過頭。" : (dK > 0.05 ? "差距變大，趕快多推一點。" : "差距沒什麼變化，D 幾乎不出力。")}` : `D ${app.on.D ? "的份量是 0" : "關掉了"}，不管速度變多快，它都不出力。`,
+      I.kd ? `Phần lệch mỗi giây ${dK < 0 ? "giảm" : "tăng"} ${n(f1(Math.abs(dK)))} km/h × mức D ${n(eff("D").toFixed(2))} = ${dir(s.uD)} ${n(P(s.uD))}. ${dK < -0.05 ? "Lệch giảm nhanh nghĩa là sắp tới, nên kéo lại trước để khỏi vượt quá." : (dK > 0.05 ? "Lệch tăng lên, đẩy thêm ngay." : "Lệch hầu như không đổi, D gần như không ra lực.")}` : `${app.on.D ? "Mức D bằng 0" : "D đang tắt"}, tốc độ đổi nhanh cỡ nào nó cũng không ra lực.`, "dc");
     // 修
     const raw = s.uP + s.uI + s.uD, clip = Math.abs(raw - s.u) > 1, lag = Math.abs(s.Fa - s.u) > 100;
     html += it("修", "Sửa",
@@ -471,14 +584,14 @@
     else el.style.display = "none";
   }
   function coachCheck(st) {
-    const f = app.flags, eK = st.e * KMH, onlyP = app.I === 0 && app.D === 0;
+    const f = app.flags, eK = st.e * KMH, onlyP = eff("I") === 0 && eff("D") === 0;
     const g = app.road.sample(st.s).grade;
     if (st.t > 1 && eK <= 0 && !f.reached) { f.reached = true; if (onlyP) tip("reached"); }
     if (onlyP && st.t > 8 && Math.abs(st.a) < 0.02 && eK > 0.5 && g === 0) { f.stuckT += C.DT; if (f.stuckT > 3) tip("stuck"); } else f.stuckT = 0;
-    if (-eK > 1.5 && app.D < 0.3) tip("over");
-    if (g > 0.01 && eK > 1) tip(app.I > 0 ? "hillI" : "hillP");
-    if (app.I > 0 && Math.abs(eK) < 0.2 && st.uI > 250) tip("iHold");
-    if (app.D > 0 && eK > 0 && eK < 3 && st.uD < -125) tip("dBrake");
+    if (-eK > 1.5 && eff("D") < 0.3) tip("over");
+    if (g > 0.01 && eK > 1) tip(eff("I") > 0 ? "hillI" : "hillP");
+    if (eff("I") > 0 && Math.abs(eK) < 0.2 && st.uI > 250) tip("iHold");
+    if (eff("D") > 0 && eK > 0 && eK < 3 && st.uD < -125) tip("dBrake");
     if (app.spilling) tip("spill");
     if (f.lastRef !== null && st.vref < f.lastRef - 0.02 && st.vref * KMH < app.vUser - 5) tip("curve", Math.round(Math.min(...[0, 20, 40, 60, 80, 100].map((d) => sim().vrefAt(st.s + d))) * KMH));
     if (g < -0.01 && st.u < 0) tip("down");
@@ -628,7 +741,7 @@
     for (let q = 0; q < n && !app.sim.state.done; q++) tick();
     if (app.coachT > 0) { app.coachT -= dt; if (app.coachT <= 0) hideCoach(); }
     updatePanel(); drawAll(); explain(false);
-    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); goLabel("again"); setMsg("done"); return; }
+    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); goLabel("again"); setMsg(app.sim.state.stalled ? "stalled" : "done"); app.result = buildResult(); $("showRes").disabled = false; showResult(); return; }
     requestAnimationFrame(frame);
   }
 
@@ -654,6 +767,7 @@
     const g1 = (app.P * 1000 / KMH / C.FMAX * 100).toFixed(1);
     $("pV").textContent = app.P.toFixed(1) + T(`（慢 1 公里，油門多 ${g1}%）`, ` (chậm 1 km/h thì ga thêm ${g1}%)`);
     $("iV").textContent = app.I.toFixed(2); $("dV").textContent = app.D.toFixed(2);
+    for (const k of ["P", "I", "D"]) { const lk = k.toLowerCase(); $("tg-" + lk).classList.toggle("on", app.on[k]); $("sl-" + lk).classList.toggle("off", !app.on[k]); if (!app.on[k]) $(lk + "V").textContent = T("關", "tắt"); }
   }
   function renderEnvs() {
     const box = $("envs"); box.innerHTML = "";
@@ -668,6 +782,7 @@
     $("langBtn").onclick = () => {
       app.lang = app.lang === "vi" ? "zh" : "vi"; try { localStorage.setItem("w14lang", app.lang); } catch (e) {}
       applyLang(); renderEnvs(); syncInputs(); goLabel(); slowLabel(); setMsg(app.msgKey); updatePanel(); explain(true); drawAll();
+      if (app.result) { app.result.cfg = cfgLabel(); if ($("result").style.display === "flex") showResult(); }
       if (app.coachT > 0 && app.coachKey) { const [zh, vi] = TIPS[app.coachKey]; $("coach").innerHTML = T(zh, vi).replace("%V", app.coachV); } else if (app.coachT <= 0) hideCoach();
     };
     $("go").onclick = () => {
@@ -684,7 +799,16 @@
     document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { app.stepSize = +b.dataset.st; document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("on", x === b)); });
     $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; slowLabel(); };
     $("reset").onclick = () => newRun();
-    const onGain = () => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; labels(); if (app.sim) app.sim.setGains(app.P, app.I, app.D); save(); explain(true); };
+    const applyGains = () => { labels(); if (app.sim) { app.sim.setGains(eff("P"), eff("I"), eff("D")); if (app.sim.state.t > 0.05 && app.m) app.m.changed = true; } save(); explain(true); updatePanel(); };
+    const onGain = (ev) => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; const k = ev.target.id.toUpperCase(); if (!app.on[k]) app.on[k] = true; applyGains(); };
+    document.querySelectorAll(".tg").forEach((b) => b.onclick = () => {
+      const k = b.dataset.k; app.on[k] = !app.on[k];
+      if (app.on[k] && !app[k]) { app[k] = { P: 2, I: 0.5, D: 0.5 }[k]; $(k.toLowerCase()).value = app[k]; }
+      applyGains();
+    });
+    $("showRes").onclick = showResult;
+    $("rClose").onclick = $("rClose2").onclick = () => { $("result").style.display = "none"; };
+    $("rAgain").onclick = () => { $("result").style.display = "none"; newRun(); if (isPhone()) setTab("set"); };
     ["p", "i", "d"].forEach((id) => $(id).oninput = onGain);
     $("tv").oninput = () => { app.vUser = +$("tv").value; labels(); if (app.sim) app.sim.setTarget(app.vUser); save(); drawProf(); };
     $("share").onclick = () => {
@@ -699,8 +823,9 @@
     // 測試用：?snap=秒 直接算到那一刻
     const q = new URLSearchParams(location.search);
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
-    ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
-    if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block"; }
+    ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); app.on[k] = app[k] > 0; } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
+    if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block";
+      if (q.has("finish")) { while (!app.sim.state.done) tick(); updatePanel(); drawAll(); app.result = buildResult(); $("showRes").disabled = false; showResult(); } }
   }
   function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2200); }
   init();
