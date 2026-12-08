@@ -79,6 +79,24 @@
   .rt td:not(:first-child){white-space:nowrap}
   .diag{margin:8px 0 0;padding-left:18px;line-height:1.55;font-size:14px} .diag li{margin:4px 0}
   .cfg{font-size:13px;color:var(--mute);margin-bottom:6px}
+  #hwBtn{background:#3b4f9a;color:#fff;padding:7px 12px;white-space:nowrap}
+  #hwBox{display:none;margin:8px 0;border-color:var(--amber)} body.hw #hwBox{display:block}
+  body.hw #envToggle, body.hw #envBox, body.hw #share{display:none!important}
+  .hwHead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .hwSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+  .hwSteps div{background:#0f2036;border-radius:8px;padding:6px;text-align:center;font-size:13px;line-height:1.3}
+  .hwSteps div.cur{outline:2px solid var(--amber)} .hwSteps div.ok{color:var(--green)} .hwSteps div.lock{opacity:.45}
+  .hwTip{font-size:14px;line-height:1.5}
+  .modal{position:fixed;inset:0;background:rgba(5,10,20,.75);display:none;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;z-index:21}
+  .modal .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:100%;padding:16px;margin:auto}
+  #hwIdIn{width:100%;font:inherit;font-size:20px;padding:10px;border-radius:9px;border:1px solid var(--line);background:#0b1422;color:var(--ink);margin:10px 0 4px;text-transform:uppercase}
+  .tg:disabled{opacity:.6;cursor:not-allowed}
+  .subcard{border:2px solid var(--amber);border-radius:12px;padding:12px;margin-top:12px;background:#132640}
+  .subcard .code{font-size:24px;font-weight:800;letter-spacing:3px;color:var(--amber)}
+  .subcard table{width:100%;border-collapse:collapse;font-size:13px} .subcard td{padding:3px 4px;border-bottom:1px solid var(--line)}
+  #teacher{max-width:760px;margin:0 auto;padding:16px} #teacher input{font:inherit;width:5.5em;padding:6px;border-radius:7px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
+  #teacher .tid{width:9em}
+  @media (max-width:640px){ .hwSteps div{font-size:12px;padding:4px} #hwBtn{padding:7px 8px} }
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
   #envToggle,#tabbar{display:none}
@@ -105,6 +123,7 @@
 <div class="wrap">
   <div class="top">
     <h1><span class="zh">控制實驗室：車速 PID</span><span class="vi">Phòng thí nghiệm điều khiển: PID tốc độ</span> <span class="tag"><span class="zh">製作中・第一階段</span><span class="vi">đang làm · giai đoạn 1</span></span></h1>
+    <button id="hwBtn"><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập</span></button>
     <button id="langBtn">Tiếng Việt</button>
   </div>
 
@@ -115,6 +134,17 @@
     <div class="row">
       <button id="share"><span class="zh">分享這組設定</span><span class="vi">Chia sẻ cài đặt này</span></button>
       <input id="shareBox" readonly>
+    </div>
+  </div>
+
+  <div id="hwBox" class="card">
+    <div class="hwHead"><b><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập về nhà</span></b><span id="hwWho" class="lbl2"></span></div>
+    <div id="hwSteps" class="hwSteps"></div>
+    <div id="hwTip" class="hwTip"></div>
+    <div class="row" style="margin:6px 0 0">
+      <button id="hwAnalyze" class="go" disabled><span class="zh">📊 分析</span><span class="vi">📊 Phân tích</span></button>
+      <button id="hwRedo"><span class="zh">重新開始作業</span><span class="vi">Làm lại bài tập</span></button>
+      <button id="hwExit"><span class="zh">離開作業</span><span class="vi">Thoát bài tập</span></button>
     </div>
   </div>
 
@@ -187,6 +217,14 @@
   <div id="rBody"></div>
   <div class="row" style="margin-top:12px"><button id="rAgain" class="go"><span class="zh">換個設定再跑一次</span><span class="vi">Đổi cài đặt rồi chạy lại</span></button><button id="rClose2"><span class="zh">關閉</span><span class="vi">Đóng</span></button></div>
 </div></div>
+<div id="hwId" class="modal"><div class="rbox" style="max-width:420px">
+  <div class="rhead"><b><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập về nhà</span></b><button id="hwIdClose">✕</button></div>
+  <div class="note" style="font-size:14px;color:var(--ink);line-height:1.6"><span class="zh">輸入學號，網頁會分配一個環境給你。照順序跑三趟：① 只開 P → ② 再打開 I → ③ 再打開 D，最後按「分析」，把繳交卡截圖傳到 LINE 群組。</span><span class="vi">Nhập mã số sinh viên, trang sẽ giao cho bạn một môi trường. Chạy ba lần theo thứ tự: ① chỉ bật P → ② bật thêm I → ③ bật thêm D, cuối cùng bấm «Phân tích», chụp màn hình thẻ nộp bài gửi vào nhóm LINE.</span></div>
+  <input id="hwIdIn" placeholder="A012" maxlength="20" autocomplete="off">
+  <div id="hwIdErr" class="note" style="color:var(--red)"></div>
+  <div class="row"><button id="hwIdGo" class="go"><span class="zh">開始</span><span class="vi">Bắt đầu</span></button></div>
+</div></div>
+<div id="teacher" style="display:none"></div>
 <div id="toast"></div>
 <script>// 控制實驗室：模型（路線、規劃速度、車速 PID 模擬、分享編碼）。純函式，node 與瀏覽器共用。
 // 車速核心逐行照 src/sim14.py 的 sim_speed() 與 pid()，數字和第 14 週投影片一致。
@@ -376,6 +414,10 @@
     pause: ["暫停中：可以用「上一格、下一格」一格一格看。", "Đang tạm dừng: dùng «Khung trước / Khung sau» để xem từng khung."],
     done: ["到終點了！換個設定再跑一次，淡線會留著比較。", "Tới đích rồi! Đổi cài đặt rồi chạy lại, đường mờ sẽ giữ lại để so sánh."],
     stalled: ["車子停在半路了，換個設定再跑一次。", "Xe dừng giữa đường rồi, hãy đổi cài đặt và chạy lại."],
+    hw1: ["第 1 步完成！接著打開 I，再按「開車」。", "Xong bước 1! Bật thêm I rồi bấm «Chạy»."],
+    hw2: ["第 2 步完成！接著打開 D，再按「開車」。", "Xong bước 2! Bật thêm D rồi bấm «Chạy»."],
+    hw3: ["三趟都完成了！按「📊 分析」看結果，截圖繳交卡。", "Xong cả ba lần! Bấm «📊 Phân tích» xem kết quả, chụp thẻ nộp bài."],
+    hwBad: ["這一趟中途改過數字，不算，請按「開車」重跑。", "Lần này đã đổi số giữa chừng nên không tính, hãy bấm «Chạy» chạy lại."],
   };
   function setMsg(k) { app.msgKey = k; $("msg").textContent = T(...MSG[k]); }
   function goLabel(st) { if (st) app.goState = st; const L = { start: ["開車 ▶", "Chạy ▶"], pause: ["暫停 ⏸", "Tạm dừng ⏸"], cont: ["繼續 ▶", "Tiếp tục ▶"], again: ["再跑一次 ▶", "Chạy lại ▶"] }[app.goState]; $("go").textContent = T(...L); }
@@ -406,7 +448,7 @@
     app.road = LM.buildRoad(app.blocks, isSlide() ? { step: true } : {});
     const v0 = isSlide() ? 75.6 : (LM.PRESETS[app.preset] ? LM.PRESETS[app.preset].v0 : Math.min(30, app.vUser));
     app.sim = app.road.len > 0 ? LM.makeSim({ road: app.road, mode: isSlide() ? "slide" : "normal", vUserKmh: app.vUser, v0Kmh: v0, P: eff("P"), I: eff("I"), D: eff("D") }) : null;
-    app.m = { abs: { flat: [0, 0], up: [0, 0], down: [0, 0], curve: [0, 0] }, st: { flat: [0, 0], up: [0, 0], down: [0, 0] }, over: 0, curveOver: 0, under: 0, osc: 0, sign: 0, reachT: null, lastRef: null, constSince: 0, cat: null, catSince: 0, changed: false, startE: app.sim ? app.sim.state.e * KMH : 0 };
+    app.m = newMetrics();
     app.trace = []; app.hist = []; app.cup = 100; app.phi = 0; app.dphi = 0; app.spilling = false; app.coachDone = {}; app.flags = { stuckT: 0, reached: false, lastRef: null }; hideCoach();
     $("go").disabled = !app.sim; setMsg(app.sim ? "" : "empty");
     if (app.sim) pushHist(); save(); drawAll(); updatePanel(); explain(true); stepButtons();
@@ -417,17 +459,22 @@
   function tick() {
     const sim = app.sim; if (!sim || sim.state.done) return;
     sim.step();
-    const st = sim.state, G = C.G;
-    const eq = Math.atan(st.a / G), dd = -SLOSH_W * SLOSH_W * (app.phi - eq) - 2 * SLOSH_Z * SLOSH_W * app.dphi;
-    app.dphi += dd * C.DT; app.phi += app.dphi * C.DT;
-    const sl = Math.abs(app.phi - eq) * 180 / Math.PI;
-    app.spilling = sl > SPILL && app.cup > 0; if (app.spilling) app.cup = Math.max(0, app.cup - (sl - SPILL) * 1.6 * C.DT);
+    const st = sim.state;
+    slosh(app, st.a);
     if (Math.round(st.t / C.DT) % 10 === 0) { app.trace.push([st.s, st.v * KMH, st.vref * KMH]); pushHist(); }
     coachCheck(st); measure(st);
   }
-  // ───────── 結果分析用的紀錄
-  function measure(st) {
-    const m = app.m, eK = st.e * KMH, smp = app.road.sample(st.s);
+  // ───────── 結果分析用的紀錄（互動和老師檢查頁共用同一套）
+  function newMetrics() { return { abs: { flat: [0, 0], up: [0, 0], down: [0, 0], curve: [0, 0] }, st: { flat: [0, 0], up: [0, 0], down: [0, 0] }, over: 0, curveOver: 0, under: 0, osc: 0, sign: 0, reachT: null, lastRef: null, constSince: 0, cat: null, catSince: 0, changed: false }; }
+  function slosh(o, a) {  // 咖啡：液面像單擺跟著加速度晃，偏太多就灑
+    const eq = Math.atan(a / C.G), dd = -SLOSH_W * SLOSH_W * (o.phi - eq) - 2 * SLOSH_Z * SLOSH_W * o.dphi;
+    o.dphi += dd * C.DT; o.phi += o.dphi * C.DT;
+    const sl = Math.abs(o.phi - eq) * 180 / Math.PI;
+    o.spilling = sl > SPILL && o.cup > 0; if (o.spilling) o.cup = Math.max(0, o.cup - (sl - SPILL) * 1.6 * C.DT);
+  }
+  function measure(st) { measureInto(app.m, app.road, st); }
+  function measureInto(m, road, st) {
+    const eK = st.e * KMH, smp = road.sample(st.s);
     const cat = isFinite(smp.limit) ? "curve" : (smp.grade > 0.005 ? "up" : (smp.grade < -0.005 ? "down" : "flat"));
     m.abs[cat][0] += Math.abs(eK); m.abs[cat][1]++;
     if (m.lastRef !== null && Math.abs(st.vref - m.lastRef) > 1e-4) m.constSince = st.t; m.lastRef = st.vref;
@@ -441,14 +488,24 @@
     if (sg) { if (m.sign && sg !== m.sign && calm > 3) m.osc++; m.sign = sg; }  // 只在目標、坡度都不變時算「晃」
     if (m.reachT === null && st.t > 0.5 && Math.abs(eK) < 0.5) m.reachT = st.t;
   }
-  const cfgLabel = () => ["P", "I", "D"].map((k) => app.on[k] ? `${k} ${app[k]}` : `${k} ${T("關", "tắt")}`).join("　");
-  function buildResult() {
-    const m = app.m, avg = (a) => (a[1] ? a[0] / a[1] : null);
+  const cfgLabelOf = (on, g) => ["P", "I", "D"].map((k) => on[k] ? `${k} ${g[k]}` : `${k} ${T("關", "tắt")}`).join("　");
+  const cfgLabel = () => cfgLabelOf(app.on, app);
+  function buildResult() { return resultFrom(app.m, app.cup, !!app.sim.state.stalled, app.on, { P: app.P, I: app.I, D: app.D }); }
+  function resultFrom(m, cup, stalled, on, gv) {
+    const avg = (a) => (a[1] ? a[0] / a[1] : null), ev = (k) => (on[k] ? gv[k] : 0);
     const st = { flat: avg(m.st.flat), up: avg(m.st.up), down: avg(m.st.down) };
     const seVals = Object.values(st).filter((x) => x !== null).map(Math.abs), se = seVals.length ? Math.max(...seVals) : null;
     const all = ["flat", "up", "down", "curve"].reduce((a, k) => [a[0] + m.abs[k][0], a[1] + m.abs[k][1]], [0, 0]), track = all[1] ? all[0] / all[1] : 0;
-    return { cfg: cfgLabel(), on: Object.assign({}, app.on), P: eff("P"), I: eff("I"), D: eff("D"), st, se, track, over: Math.max(0, m.over), curveOver: Math.max(0, m.curveOver), under: Math.max(0, m.under), osc: m.osc, reachT: m.reachT, cup: app.cup, changed: m.changed, stalled: !!app.sim.state.stalled,
-      g: gradeOf(se, track, m.over, m.osc, app.cup) };
+    return { cfg: cfgLabelOf(on, gv), on: Object.assign({}, on), P: ev("P"), I: ev("I"), D: ev("D"), st, se, track, over: Math.max(0, m.over), curveOver: Math.max(0, m.curveOver), under: Math.max(0, m.under), osc: m.osc, reachT: m.reachT, cup, changed: m.changed, stalled,
+      g: gradeOf(se, track, m.over, m.osc, cup) };
+  }
+  // 不畫畫面，直接把一趟跑完（老師檢查頁、檢查用）
+  function runHeadless(key, on, gv) {
+    const p = LM.PRESETS[key], slide = key === "slide", road = LM.buildRoad(p.blocks, slide ? { step: true } : {});
+    const sim = LM.makeSim({ road, mode: slide ? "slide" : "normal", vUserKmh: p.vUser, v0Kmh: slide ? 75.6 : p.v0, P: on.P ? gv.P : 0, I: on.I ? gv.I : 0, D: on.D ? gv.D : 0 });
+    const m = newMetrics(), o = { phi: 0, dphi: 0, cup: 100, spilling: false };
+    while (!sim.state.done) { sim.step(); slosh(o, sim.state.a); measureInto(m, road, sim.state); }
+    return resultFrom(m, o.cup, !!sim.state.stalled, on, gv);
   }
   // 評分用畫面上顯示的數字（四捨五入到 0.1），顯示一樣就一定同樣的評分
   function gradeOf(se, track, over, osc, cup) {
@@ -484,7 +541,7 @@
     h += row("咖啡剩下", "Cà phê còn", (c) => Math.round(c.cup) + "%");
     h += `</table></div><div class="note">${T("「跑穩後還差」＝目標和坡度都不變、車速穩定以後，平均還差多少，也就是穩態誤差（正的＝慢了，負的＝快了）。空白＝這條路沒有這種路段。表格最多顯示最近三趟；換環境會重新開始。", "«Lệch khi đã chạy ổn định» = khi mục tiêu và độ dốc không đổi, tốc độ đã ổn định, trung bình còn lệch bao nhiêu, tức là sai số xác lập (dương = chậm hơn, âm = nhanh hơn). Trống = đường này không có đoạn như vậy. Bảng hiện tối đa ba lần gần nhất; đổi môi trường sẽ bắt đầu lại.")}</div>`;
     h += `<b style="display:block;margin-top:10px">${T("為什麼會這樣？", "Vì sao lại như vậy?")}</b><ul class="diag">${diagnose(r, prev).map((x) => `<li>${x}</li>`).join("")}</ul>`;
-    $("rBody").innerHTML = h; $("result").style.display = "flex";
+    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = "";
   }
   function diagnose(r, prev) {
     const out = [], f = (x) => (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1), up = r.st.up, fl = r.st.flat;
@@ -556,7 +613,7 @@
   }
 
   // ───────── 格放：每 0.1 秒存一份，往回看就讀回來
-  function pushHist() { app.hist.push({ sn: app.sim.snapshot(), cup: app.cup, phi: app.phi, dphi: app.dphi, spilling: app.spilling, tl: app.trace.length }); if (app.hist.length > 4000) app.hist.shift(); }
+  function pushHist() { app.hist.push({ sn: app.sim.snapshot(), cup: app.cup, phi: app.phi, dphi: app.dphi, spilling: app.spilling, tl: app.trace.length, m: JSON.parse(JSON.stringify(app.m)) }); if (app.hist.length > 4000) app.hist.shift(); }
   function stepBy(dir) {
     if (!app.sim || app.running) return;
     if (dir > 0) { const n = Math.round(app.stepSize / C.DT); for (let q = 0; q < n && !app.sim.state.done; q++) tick(); }
@@ -564,7 +621,7 @@
       const target = app.sim.state.t - app.stepSize - 1e-6; let h = null;
       while (app.hist.length && app.hist[app.hist.length - 1].sn.st.t > target) app.hist.pop();
       h = app.hist[app.hist.length - 1]; if (!h) return;
-      app.sim.restore(h.sn); app.cup = h.cup; app.phi = h.phi; app.dphi = h.dphi; app.spilling = h.spilling; app.trace.length = h.tl;
+      app.sim.restore(h.sn); app.cup = h.cup; app.phi = h.phi; app.dphi = h.dphi; app.spilling = h.spilling; app.trace.length = h.tl; if (h.m) { const ch = app.m.changed; app.m = JSON.parse(JSON.stringify(h.m)); app.m.changed = app.m.changed || ch; }
     }
     hideCoach(); updatePanel(); drawAll(); explain(true);
   }
@@ -802,7 +859,7 @@
     for (let q = 0; q < n && !app.sim.state.done; q++) tick();
     if (app.coachT > 0) { app.coachT -= dt; if (app.coachT <= 0) hideCoach(); }
     updatePanel(); drawAll(); explain(false);
-    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); goLabel("again"); setMsg(app.sim.state.stalled ? "stalled" : "done"); app.result = buildResult(); $("showRes").disabled = false; showResult(); return; }
+    if (app.sim.state.done) { app.running = false; stepButtons(); explain(true); goLabel("again"); setMsg(app.sim.state.stalled ? "stalled" : "done"); app.result = buildResult(); $("showRes").disabled = false; if (app.hw) hwOnRunDone(); else showResult(); return; }
     requestAnimationFrame(frame);
   }
 
@@ -839,7 +896,7 @@
     for (const [k, p] of Object.entries(LM.PRESETS)) {
       const b = document.createElement("button"); b.className = "env" + (k === app.preset ? " on" : ""); b.dataset.k = k;
       b.innerHTML = `<span class="ic">${p.icon || "🚗"}</span><span>${T(p.zh, p.vi)}</span>`;
-      b.onclick = () => { applyPreset(k); document.body.classList.remove("envOpen"); }; box.appendChild(b);
+      b.onclick = () => { if (app.hw) return; applyPreset(k); document.body.classList.remove("envOpen"); }; box.appendChild(b);
     }
   }
   function init() {
@@ -847,7 +904,8 @@
     $("langBtn").onclick = () => {
       app.lang = app.lang === "vi" ? "zh" : "vi"; try { localStorage.setItem("w14lang", app.lang); } catch (e) {}
       applyLang(); renderEnvs(); syncInputs(); goLabel(); slowLabel(); setMsg(app.msgKey); updatePanel(); explain(true); drawAll();
-      if (app.result) { app.result.cfg = cfgLabel(); if ($("result").style.display === "flex") showResult(); }
+      if (app.result) { app.result.cfg = cfgLabel(); if ($("result").style.display === "flex" && !app.hw) showResult(); }
+      if (app.hw) { hwRender(); if ($("result").style.display === "flex" && app.hw.step >= 3) hwAnalysis(); }
       if (app.coachT > 0 && app.coachKey) { const [zh, vi] = TIPS[app.coachKey]; $("coach").innerHTML = T(zh, vi).replace("%V", app.coachV); } else if (app.coachT <= 0) hideCoach();
     };
     $("go").onclick = () => {
@@ -866,13 +924,20 @@
     $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; slowLabel(); };
     $("reset").onclick = () => newRun();
     const applyGains = () => { labels(); if (app.sim) { app.sim.setGains(eff("P"), eff("I"), eff("D")); if (app.sim.state.t > 0.05 && app.m) app.m.changed = true; } save(); explain(true); updatePanel(); };
-    const onGain = (ev) => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; const k = ev.target.id.toUpperCase(); if (!app.on[k]) app.on[k] = true; applyGains(); };
+    const onGain = (ev) => { app.P = +$("p").value; app.I = +$("i").value; app.D = +$("d").value; const k = ev.target.id.toUpperCase(); if (!app.on[k]) { if (app.hw) { syncInputs(); return; } app.on[k] = true; } applyGains(); if (app.hw) hwRender(); };
     document.querySelectorAll(".tg").forEach((b) => b.onclick = () => {
+      if (app.hw) return;
       const k = b.dataset.k; app.on[k] = !app.on[k];
       if (app.on[k] && !app[k]) { app[k] = { P: 2, I: 0.5, D: 0.5 }[k]; $(k.toLowerCase()).value = app[k]; }
       applyGains();
     });
     $("showRes").onclick = showResult;
+    $("hwBtn").onclick = () => { if (app.hw) { hwRender(); window.scrollTo(0, 0); } else hwAskId(); };
+    $("hwIdGo").onclick = hwSubmitId; $("hwIdIn").onkeydown = (e) => { if (e.key === "Enter") hwSubmitId(); };
+    $("hwIdClose").onclick = () => { $("hwId").style.display = "none"; };
+    $("hwAnalyze").onclick = hwAnalysis;
+    $("hwRedo").onclick = () => { if (app.hw) hwStart(app.hw.id); };
+    $("hwExit").onclick = hwExit;
     $("rClose").onclick = $("rClose2").onclick = () => { $("result").style.display = "none"; };
     $("rAgain").onclick = () => { $("result").style.display = "none"; newRun(); if (isPhone()) setTab("set"); };
     ["p", "i", "d"].forEach((id) => $(id).oninput = onGain);
@@ -886,10 +951,15 @@
     };
     window.addEventListener("resize", resize);
     applyLang(); slowLabel(); loadInitial(); syncInputs(); resize(); newRun();
+    { const q0 = new URLSearchParams(location.search); if (q0.has("teacher")) { teacherPage(); return; }
+      const saved = hwLoad(); if (saved) { app.hw = saved; hwApplyStep(); } else if (q0.has("hw")) hwAskId(); }
     // 測試用：?snap=秒 直接算到那一刻
     const q = new URLSearchParams(location.search);
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
     ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); app.on[k] = app[k] > 0; } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
+    if (q.has("hwauto")) {  // 檢查用：用指定學號自動跑完三趟、打開分析
+      hwStart(q.get("hwauto")); for (let i = 0; i < 3; i++) { newRun(); while (!app.sim.state.done) tick(); updatePanel(); app.result = buildResult(); hwOnRunDone(); }
+    }
     if (q.has("tab")) setTab(q.get("tab")); if (q.has("envopen")) document.body.classList.add("envOpen");  // 檢查用
     if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block";
       if (q.has("audit")) audit();
@@ -911,7 +981,138 @@
       while (!app.sim.state.done) tick();
       const r = buildResult(); out.push({ k, name, g: r.g, se: r.se, st: r.st, track: +r.track.toFixed(2), over: +r.over.toFixed(2), curveOver: +r.curveOver.toFixed(2), under: +r.under.toFixed(2), osc: r.osc, reachT: r.reachT, cup: Math.round(r.cup), stalled: r.stalled, diag: diagnose(r, null) });
     }
+    // 同時用不畫畫面的方式再跑一次，確認兩種方式的數字一樣
+    let mism = 0; { let n = 0; for (const k of Object.keys(LM.PRESETS)) for (const [, g, on] of sets) { const h = runHeadless(k, { P: !!on.P, I: !!on.I, D: !!on.D }, g), o = out[n++];
+      for (const f of ["track", "over", "curveOver", "under", "osc", "cup"]) if (Math.abs((+h[f].toFixed ? +(+h[f]).toFixed(2) : h[f]) - (f === "cup" ? Math.round(h.cup) : 0) * 0 - o[f]) > 0.011 && f !== "cup") mism++;
+      if (Math.round(h.cup) !== o.cup) mism++; } }
+    out.push({ headlessMismatch: mism });
     const pre = document.createElement("pre"); pre.id = "audit"; pre.style.display = "none"; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+  }
+
+  // ═════════ 課後作業：照順序累積打開 P → I → D，各跑一趟，按「分析」，截圖繳交卡傳 LINE
+  const HW_ENVS = ["slide", "mountain", "steep", "highway"], HW_ON = [{ P: true, I: false, D: false }, { P: true, I: true, D: false }, { P: true, I: true, D: true }];
+  function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+  const hwEnvOf = (id) => HW_ENVS[fnv("w14|" + id.toUpperCase()) % HW_ENVS.length];
+  const r1 = (x) => (x === null || x === undefined ? "-" : (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1));
+  function hwCode(id, env, runs) {
+    const body = runs.map((r) => `${r.g.P}/${r.g.I}/${r.g.D}|${r1(r.res.se)}|${r1(r.res.track)}|${r1(r.res.over)}|${r.res.osc}|${Math.round(r.res.cup)}`).join("|");
+    return fnv(`${id.toUpperCase()}|${env}|${body}`).toString(36).toUpperCase().padStart(7, "0").slice(-6);
+  }
+  function hwSave() { try { localStorage.setItem("w14hw", JSON.stringify(app.hw)); } catch (e) {} }
+  function hwLoad() { try { const o = JSON.parse(localStorage.getItem("w14hw") || "null"); if (o && o.id && HW_ENVS.includes(o.env)) return o; } catch (e) {} return null; }
+  function hwStart(id) {
+    app.hw = { id: id.toUpperCase(), env: hwEnvOf(id), step: 0, runs: [], start: Date.now(), done: null };
+    applyPreset(app.hw.env); Object.assign(app, { P: 3, I: 1.5, D: 1 }); hwApplyStep(); hwSave();
+  }
+  function hwApplyStep() {
+    const hw = app.hw; if (!hw) return;
+    document.body.classList.add("hw");
+    if (app.preset !== hw.env) applyPreset(hw.env, true);
+    app.on = Object.assign({}, HW_ON[Math.min(hw.step, 2)]);
+    if (!app.P) app.P = 3; if (app.on.I && !app.I) app.I = 1.5; if (app.on.D && !app.D) app.D = 1;
+    syncInputs(); if (!app.running) newRun(); hwRender();
+  }
+  function hwRender() {
+    const hw = app.hw; if (!hw) return;
+    const env = LM.PRESETS[hw.env];
+    $("hwWho").textContent = T(`學號 ${hw.id}・環境：${env.zh}`, `MSSV ${hw.id} · Môi trường: ${env.vi}`);
+    const names = [T("① 只開 P", "① Chỉ bật P"), T("② 再開 I", "② Bật thêm I"), T("③ 再開 D", "③ Bật thêm D"), T("④ 分析", "④ Phân tích")];
+    $("hwSteps").innerHTML = names.map((n, i) => `<div class="${i < hw.step ? "ok" : (i === hw.step ? "cur" : "lock")}">${n}<br>${i < hw.step ? "✔" : (i === hw.step ? "▶" : "🔒")}</div>`).join("");
+    const tips = [
+      [`只開 P。可以拉 P 的旋鈕，也可以用建議值 ${app.P}。按「開車」，跑到終點。`, `Chỉ bật P. Có thể kéo núm P hoặc dùng giá trị gợi ý ${app.P}. Bấm «Chạy», chạy tới đích.`],
+      [`P 保持不變，再打開 I（可以調 I）。按「開車」，跑到終點。`, `Giữ nguyên P, bật thêm I (có thể chỉnh I). Bấm «Chạy», chạy tới đích.`],
+      [`再打開 D（可以調 D）。按「開車」，跑到終點。`, `Bật thêm D (có thể chỉnh D). Bấm «Chạy», chạy tới đích.`],
+      [`三趟都跑完了！按「📊 分析」，把繳交卡截圖傳到 LINE 群組。`, `Đã chạy xong ba lần! Bấm «📊 Phân tích», chụp màn hình thẻ nộp bài gửi vào nhóm LINE.`]];
+    $("hwTip").innerHTML = T(...tips[Math.min(hw.step, 3)]) + `<div class="note">${T("開車中改了數字的那一趟不算，要重跑。", "Lần chạy nào đổi số giữa chừng thì không tính, phải chạy lại.")}</div>`;
+    $("hwAnalyze").disabled = hw.step < 3;
+    for (const k of ["P", "I", "D"]) $("tg-" + k.toLowerCase()).disabled = true;
+  }
+  function hwOnRunDone() {
+    const hw = app.hw; if (!hw || hw.step >= 3) return;
+    if (app.m.changed) { setMsg("hwBad"); return; }
+    const r = buildResult();
+    hw.runs[hw.step] = { g: { P: app.on.P ? app.P : 0, I: app.on.I ? app.I : 0, D: app.on.D ? app.D : 0 }, res: r };
+    hw.step++; if (hw.step === 3) hw.done = Date.now();
+    hwSave(); setMsg(["", "hw1", "hw2", "hw3"][hw.step]); hwApplyStep();
+    if (hw.step === 3) hwAnalysis();
+  }
+  function hwSummary(runs) {
+    const [a, b, c] = runs.map((x) => x.res), f = r1, out = [];
+    const dz = (x) => (x > 0 ? `慢 ${f(x)} 公里` : `快 ${f(-x)} 公里`), dv = (x) => (x > 0 ? `chậm ${f(x)} km/h` : `nhanh ${f(-x)} km/h`);
+    const acc = (r) => (r.se !== null ? r.se : r.track);
+    const partsZ = [a.st.flat !== null ? `平路${dz(a.st.flat)}` : null, a.st.up !== null ? `上坡${dz(a.st.up)}` : null].filter(Boolean).join("、") || `平均差 ${f(a.track)} 公里`;
+    const partsV = [a.st.flat !== null ? `đường bằng ${dv(a.st.flat)}` : null, a.st.up !== null ? `lên dốc ${dv(a.st.up)}` : null].filter(Boolean).join(", ") || `lệch trung bình ${f(a.track)} km/h`;
+    out.push(T(`<b>P（看現在差多少）</b>：只開 P（份量 ${runs[0].g.P}），跑穩後${partsZ}。P 要「有差」才會推，所以一定停在差一點的地方，這叫穩態誤差。${a.osc >= 4 ? `P 太大還會一直晃（晃了 ${a.osc} 次）。` : ""}`,
+      `<b>P (nhìn lệch hiện tại)</b>: chỉ bật P (mức ${runs[0].g.P}), khi đã ổn định ${partsV}. P phải «có lệch» mới đẩy nên luôn dừng ở chỗ lệch một chút, gọi là sai số xác lập.${a.osc >= 4 ? ` P quá lớn còn lắc liên tục (lắc ${a.osc} lần).` : ""}`));
+    out.push(T(`<b>I（把差存起來）</b>：加上 I（份量 ${runs[1].g.I}），跑穩後的差 ${f(acc(a))} → ${f(acc(b))} 公里。I 把差存起來，差是 0 也繼續推，補掉了穩態誤差。代價是衝過頭 ${f(a.over)} → ${f(b.over)} 公里、晃 ${a.osc} → ${b.osc} 次。`,
+      `<b>I (cộng dồn lệch)</b>: thêm I (mức ${runs[1].g.I}), lệch khi ổn định ${f(acc(a))} → ${f(acc(b))} km/h. I cộng dồn phần lệch, lệch bằng 0 vẫn tiếp tục đẩy, bù được sai số xác lập. Đổi lại vượt quá ${f(a.over)} → ${f(b.over)} km/h, lắc ${a.osc} → ${b.osc} lần.`));
+    const bigD = runs[2].g.D >= 2, better = c.over < b.over - 0.15 || c.osc < b.osc;
+    out.push(T(`<b>D（看差變多快）</b>：加上 D（份量 ${runs[2].g.D}），衝過頭 ${f(b.over)} → ${f(c.over)} 公里、晃 ${b.osc} → ${c.osc} 次。${better ? "D 看到差距縮得快，快到時先往回扣，所以比較不會衝過頭。" : (bigD ? "D 太大，反而一下推一下拉，沒有變好。可以試試小一點的 D。" : "這次 D 的幫助不明顯，可以試試大一點的 D。")}`,
+      `<b>D (nhìn lệch đổi nhanh)</b>: thêm D (mức ${runs[2].g.D}), vượt quá ${f(b.over)} → ${f(c.over)} km/h, lắc ${b.osc} → ${c.osc} lần. ${better ? "D thấy lệch giảm nhanh, sắp tới thì kéo lại trước nên ít vượt quá hơn." : (bigD ? "D quá lớn, lúc đẩy lúc kéo nên không tốt hơn. Thử D nhỏ hơn." : "Lần này D giúp chưa rõ, thử D lớn hơn.")}`));
+    if (runs[1].g.P !== runs[0].g.P || runs[2].g.P !== runs[1].g.P || runs[2].g.I !== runs[1].g.I) out.push(T("提醒：中間有改過 P 或 I 的份量，效果會混在一起；要比較，最好每次只加一項、其他不動。", "Lưu ý: giữa chừng đã đổi mức P hoặc I nên hiệu quả bị trộn lẫn; muốn so sánh thì mỗi lần chỉ thêm một phần, phần khác giữ nguyên."));
+    out.push(T("一句話記住：<b>P 看現在、I 看過去、D 看接下來</b>。", "Nhớ một câu: <b>P nhìn hiện tại, I nhìn quá khứ, D nhìn sắp tới</b>."));
+    return out;
+  }
+  function hwTable(runs, heads) {
+    const mark = ["✘", "△", "✔"], col = ["var(--red)", "var(--amber)", "var(--green)"], cols = runs.map((x) => x.res);
+    const gm = (c) => `<span style="color:${col[c.g.acc]}">${mark[c.g.acc]}</span> <span style="color:${col[c.g.stab]}">${mark[c.g.stab]}</span> <span style="color:${col[c.g.comf]}">${mark[c.g.comf]}</span>`;
+    const row = (zh, vi, fn) => `<tr><td>${T(zh, vi)}</td>${cols.map((c) => `<td>${fn(c)}</td>`).join("")}</tr>`;
+    let h = `<div style="overflow-x:auto"><table class="rt"><tr><th></th>${heads.map((x) => `<th>${x}</th>`).join("")}</tr>`;
+    h += `<tr><td>${T("份量", "Mức")}</td>${runs.map((x) => `<td>P ${x.g.P}<br>I ${x.g.I || T("關", "tắt")}<br>D ${x.g.D || T("關", "tắt")}</td>`).join("")}</tr>`;
+    h += row("評分（準・穩・舒服）", "Điểm (chính xác · ổn định · êm)", gm);
+    h += row("平路跑穩後還差", "Đường bằng: lệch khi ổn định", (c) => r1(c.st.flat));
+    h += row("上坡跑穩後還差", "Lên dốc: lệch khi ổn định", (c) => r1(c.st.up));
+    h += row("全程平均差", "Lệch trung bình cả quãng", (c) => r1(c.track));
+    h += row("最大衝過頭", "Vượt quá lớn nhất", (c) => r1(c.over));
+    h += row("晃了幾次", "Số lần lắc", (c) => c.osc);
+    h += row("咖啡剩下", "Cà phê còn", (c) => Math.round(c.cup) + "%");
+    return h + "</table></div>";
+  }
+  function hwAnalysis() {
+    const hw = app.hw; if (!hw || hw.runs.length < 3) return;
+    const heads = [T("① 只開 P", "① Chỉ P"), T("② P＋I", "② P+I"), T("③ P＋I＋D", "③ P+I+D")];
+    const code = hwCode(hw.id, hw.env, hw.runs), env = LM.PRESETS[hw.env], when = new Date(hw.done || Date.now());
+    const ts = `${when.getFullYear()}/${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+    let h = `<div class="cfg">${T("學號", "MSSV")} ${hw.id}・${T(env.zh, env.vi)}</div>`;
+    h += hwTable(hw.runs, heads);
+    h += `<b style="display:block;margin-top:10px">${T("P、I、D 各做了什麼？", "P, I, D mỗi phần làm gì?")}</b><ul class="diag">${hwSummary(hw.runs).map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    h += `<div class="subcard"><b>${T("📮 繳交卡（截圖傳到 LINE 群組）", "📮 Thẻ nộp bài (chụp màn hình gửi vào nhóm LINE)")}</b>
+      <table><tr><td>${T("學號", "MSSV")}</td><td><b>${hw.id}</b></td></tr><tr><td>${T("環境", "Môi trường")}</td><td>${T(env.zh, env.vi)}</td></tr>
+      ${hw.runs.map((x, i) => `<tr><td>${heads[i]}</td><td>P ${x.g.P}・I ${x.g.I}・D ${x.g.D}｜${["✘", "△", "✔"][x.res.g.acc]}${["✘", "△", "✔"][x.res.g.stab]}${["✘", "△", "✔"][x.res.g.comf]}｜${T("差", "lệch")} ${r1(x.res.se !== null ? x.res.se : x.res.track)}・${T("衝過頭", "vượt")} ${r1(x.res.over)}・${T("晃", "lắc")} ${x.res.osc}</td></tr>`).join("")}
+      <tr><td>${T("完成時間", "Hoàn thành")}</td><td>${ts}</td></tr></table>
+      <div style="margin-top:6px">${T("驗證碼", "Mã xác nhận")}　<span class="code">${code}</span></div>
+      <div class="row" style="margin:8px 0 0"><button id="hwCopy">${T("複製文字", "Sao chép")}</button></div></div>`;
+    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = "none";
+    $("hwCopy").onclick = () => {
+      const txt = `${T("第14週 控制實驗室 課後作業", "Tuần 14 Bài tập phòng thí nghiệm điều khiển")}\n${T("學號", "MSSV")} ${hw.id}｜${T(env.zh, env.vi)}\n` + hw.runs.map((x, i) => `${heads[i]}: P ${x.g.P} I ${x.g.I} D ${x.g.D} | ${T("差", "lệch")} ${r1(x.res.se !== null ? x.res.se : x.res.track)} ${T("衝過頭", "vượt")} ${r1(x.res.over)} ${T("晃", "lắc")} ${x.res.osc}`).join("\n") + `\n${T("完成時間", "Hoàn thành")} ${ts}\n${T("驗證碼", "Mã xác nhận")} ${code}`;
+      try { navigator.clipboard.writeText(txt).then(() => toast(T("已複製", "Đã sao chép")), () => toast(T("請改用截圖", "Hãy chụp màn hình"))); } catch (e) { toast(T("請改用截圖", "Hãy chụp màn hình")); }
+    };
+  }
+  function hwExit() { app.hw = null; document.body.classList.remove("hw"); try { localStorage.removeItem("w14hw"); } catch (e) {} for (const k of ["P", "I", "D"]) $("tg-" + k.toLowerCase()).disabled = false; setMsg(""); applyPreset(app.preset); }
+  function hwAskId() { $("hwIdErr").textContent = ""; $("hwId").style.display = "flex"; setTimeout(() => $("hwIdIn").focus(), 50); }
+  function hwSubmitId() {
+    const id = $("hwIdIn").value.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{2,20}$/.test(id)) { $("hwIdErr").textContent = T("請輸入學號（英文字母和數字）", "Hãy nhập mã số sinh viên (chữ và số)"); return; }
+    $("hwId").style.display = "none"; hwStart(id);
+  }
+  // ───────── 老師檢查頁：輸入學號＋三趟的份量，重新模擬，算出應得的數字和驗證碼
+  function teacherPage() {
+    document.querySelector(".wrap").style.display = "none"; const el = $("teacher"); el.style.display = "block";
+    el.innerHTML = `<h1>控制實驗室：課後作業檢查（老師用）</h1>
+      <div class="note" style="margin:6px 0 12px">輸入學號和繳交卡上三趟的 P、I、D（關掉的填 0），按「計算」。網頁會用同樣的環境重新模擬，算出應得的數字和驗證碼，和同學的截圖對照。</div>
+      <div class="row">學號 <input id="tId" class="tid" placeholder="A012"></div>
+      <div class="row">① P <input id="t0P" value="3"></div>
+      <div class="row">② P <input id="t1P" value="3"> I <input id="t1I" value="1.5"></div>
+      <div class="row">③ P <input id="t2P" value="3"> I <input id="t2I" value="1.5"> D <input id="t2D" value="1"></div>
+      <div class="row"><button id="tGo" class="go">計算</button></div><div id="tOut"></div>`;
+    $("tGo").onclick = () => {
+      const id = $("tId").value.trim().toUpperCase(); if (!id) return;
+      const env = hwEnvOf(id), num = (x) => +$(x).value || 0;
+      const gs = [{ P: num("t0P"), I: 0, D: 0 }, { P: num("t1P"), I: num("t1I"), D: 0 }, { P: num("t2P"), I: num("t2I"), D: num("t2D") }];
+      const runs = gs.map((g, i) => ({ g, res: runHeadless(env, HW_ON[i], g) }));
+      $("tOut").innerHTML = `<div class="cfg" style="margin-top:12px">學號 ${id} → 環境：${LM.PRESETS[env].zh}</div>` + hwTable(runs, ["① 只開 P", "② P＋I", "③ P＋I＋D"]) + `<div class="subcard">應得的驗證碼　<span class="code">${hwCode(id, env, runs)}</span></div>`;
+    };
+    const q = new URLSearchParams(location.search); if (q.has("tid")) { $("tId").value = q.get("tid"); $("tGo").click(); }  // 網址可帶學號，方便檢查
   }
   function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2200); }
   init();
