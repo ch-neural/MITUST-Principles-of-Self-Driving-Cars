@@ -265,7 +265,8 @@
     let integ = 0, ePrev = null;
     function step() {
       const vref = prof(st.s), e = vref - st.v;
-      if (ki && Math.abs(e) < IZONE) integ = Math.max(-IMAX / ki, Math.min(IMAX / ki, integ + e * DT));
+      // 抗積分飽和：差太大時暫停「繼續往同一個方向存」，可是往回減（放掉多存的）一定允許
+      if (ki && (Math.abs(e) < IZONE || integ * e < 0)) integ = Math.max(-IMAX / ki, Math.min(IMAX / ki, integ + e * DT));
       const d = ePrev === null ? 0 : (e - ePrev) / DT; ePrev = e;
       const uP = kp * e, uI = ki * integ, uD = kd * d;
       const uc = uP + uI + uD, un = Math.min(Math.max(uc, FMIN), FMAX);
@@ -322,7 +323,7 @@
     mountain: { icon: "⛰️", zh: "山路：連續上下坡", vi: "Đường núi: lên xuống liên tục", vUser: 70, v0: 50, P: 2, I: 0.5, D: 0.5,
       blocks: [S, { t: "L", v: "soft" }, { t: "U", v: "3" }, { t: "U", v: "6" }, { t: "R", v: "soft" }, { t: "D", v: "6" }, { t: "D", v: "3" }, S, { t: "U", v: "6" }, { t: "D", v: "6" }, S] },
     city: { icon: "🏙️", zh: "市區：幾個急彎", vi: "Nội thành: vài khúc cua gắt", vUser: 50, v0: 30, P: 2, I: 0.5, D: 0.5,
-      blocks: [S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S, { t: "R", v: "sharp" }, S, { t: "L", v: "sharp" }, S] },
+      blocks: [{ t: "S", n: 200 }, { t: "R", v: "sharp" }, { t: "S", n: 200 }, { t: "L", v: "sharp" }, { t: "S", n: 200 }, { t: "R", v: "sharp" }, { t: "S", n: 200 }, { t: "L", v: "sharp" }, { t: "S", n: 200 }] },
     hairpin: { icon: "↩️", zh: "髮夾彎：下坡接急彎", vi: "Cua tay áo: xuống dốc rồi cua gắt", vUser: 60, v0: 40, P: 2, I: 0.5, D: 0.5,
       blocks: [S, { t: "D", v: "6" }, { t: "L", v: "sharp" }, { t: "L", v: "sharp" }, { t: "U", v: "6" }, S] },
     highway: { icon: "🛣️", zh: "高速公路：很長的直線＋緩彎", vi: "Cao tốc: đường thẳng dài, cua nhẹ", vUser: 100, v0: 80, P: 2, I: 0.5, D: 0.5,
@@ -463,26 +464,51 @@
   }
   function diagnose(r, prev) {
     const out = [], f = (x) => (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1), up = r.st.up, fl = r.st.flat;
+    const bigD = r.on.D && r.D >= 2, bigP = r.on.P && r.P >= 6;
     if (!r.on.P && !r.on.I && !r.on.D) return [T("P、I、D 都關掉了：沒有人踩油門，車子只靠慣性，慢慢變慢，最後停在半路。先打開 P 試試。", "P, I, D đều tắt: không ai đạp ga, xe chỉ chạy theo quán tính, chậm dần rồi dừng giữa đường. Hãy bật P trước.")];
+    // 只開 I（沒有 P）：一開始差超過 7.2 公里，I 為了不存太多先暫停
+    if (!r.on.P && r.on.I && (r.stalled || r.reachT === null || r.reachT > 10)) {
+      out.push(T(`只開 I、沒有 P：一開始就差超過 7.2 公里，I 為了避免存太多，先暫停不存（抗積分飽和）。沒有 P 幫忙把差拉近，I 就一直不推，${r.stalled ? "車子越來越慢，最後停在半路。" : "車子要很久才追上目標。"}P 和 I 要一起用：P 先把差拉近，I 再補最後那一點。`,
+        `Chỉ bật I, không có P: ngay từ đầu đã lệch quá 7,2 km/h, I tạm ngừng cộng dồn để khỏi cộng quá nhiều (chống bão hòa tích phân). Không có P kéo lệch lại gần, I cứ không đẩy, ${r.stalled ? "xe chậm dần rồi dừng giữa đường." : "xe phải rất lâu mới đuổi kịp mục tiêu."} P và I phải dùng chung: P kéo lệch lại gần trước, I bù phần cuối.`));
+      return out;
+    }
     if (r.stalled) out.push(T("車子在半路停住了，沒有開到終點：推的力一直比阻力小。", "Xe dừng lại giữa đường, không tới được đích: lực đẩy luôn nhỏ hơn lực cản."));
     if (!r.on.P && r.on.I) out.push(T("沒有 P：只靠 I 慢慢存，差剛出現時反應很慢，追上以後又容易衝過頭。", "Không có P: chỉ nhờ I cộng dồn từ từ, khi mới lệch thì phản ứng rất chậm, đuổi kịp rồi lại dễ vượt quá."));
-    if (r.se === null) out.push(T(`這條路的目標車速一直在變（起步加速或彎道），沒有「跑穩」的路段，所以「準」看的是全程平均差：${f(r.track)} 公里。回授要等差出現才修，所以總是追在目標後面一點。`,
-      `Tốc độ mục tiêu của đường này thay đổi liên tục (tăng tốc lúc đầu hoặc vào cua), không có đoạn «chạy ổn định», nên «chính xác» dùng lệch trung bình cả quãng: ${f(r.track)} km/h. Hồi tiếp phải đợi có lệch mới sửa, nên luôn đuổi theo sau mục tiêu một chút.`));
-    if (!r.on.I && r.se !== null && r.se >= 0.3) out.push(T(`沒有 I：跑穩以後${fl !== null ? `平路還差 ${f(fl)} 公里` : ""}${up !== null ? `、上坡差 ${f(up)} 公里` : ""}。P 要「有差」才會推，所以一定停在差一點的地方（穩態誤差）；上坡阻力大，差更多。→ 打開 I 試試。`,
-      `Không có I: khi đã ổn định${fl !== null ? ` đường bằng vẫn lệch ${f(fl)} km/h` : ""}${up !== null ? `, lên dốc lệch ${f(up)} km/h` : ""}. P phải «có lệch» mới đẩy, nên luôn dừng ở chỗ lệch một chút (sai số xác lập); lên dốc lực cản lớn nên lệch nhiều hơn. → Hãy bật I.`));
+    if (r.se === null) {
+      // 找彎道之間最長的一段（直線＋坡）
+      let run = 0, best = 0; for (const sg of app.road.segs) { if (sg.r) { best = Math.max(best, run); run = 0; } else run += sg.s1 - sg.s0; } best = Math.max(best, run);
+      const hasCurve = app.road.segs.some((sg) => sg.r);
+      out.push(hasCurve && best <= 400
+        ? T(`這條路彎道之間的直線最長只有 ${Math.round(best)} 公尺：出彎後目標慢慢加回去，還沒加完，就要為下一個彎提早減速，目標車速一直在變，沒有「跑穩」的時候。所以「準」看的是全程平均差：${f(r.track)} 公里。想看穩態誤差，請選投影片情境、長陡坡或高速公路。`,
+            `Đoạn thẳng dài nhất giữa các khúc cua chỉ có ${Math.round(best)} m: ra khỏi cua mục tiêu tăng dần, chưa tăng xong đã phải giảm sớm cho khúc cua sau, tốc độ mục tiêu luôn thay đổi, không có lúc nào «chạy ổn định». Vì vậy «chính xác» dùng lệch trung bình cả quãng: ${f(r.track)} km/h. Muốn xem sai số xác lập, hãy chọn «Như slide», «Dốc dài 6%» hoặc «Cao tốc».`)
+        : T(`這一趟的目標車速一直在變，沒有「跑穩」的時候，所以「準」看的是全程平均差：${f(r.track)} 公里。回授要等差出現才修，所以總是追在目標後面一點。`,
+            `Lần này tốc độ mục tiêu luôn thay đổi, không có lúc nào «chạy ổn định», nên «chính xác» dùng lệch trung bình cả quãng: ${f(r.track)} km/h. Hồi tiếp phải đợi có lệch mới sửa, nên luôn đuổi theo sau mục tiêu một chút.`));
+    }
+    if (!r.on.I && r.se !== null && r.se >= 0.3) {
+      const dz = (x) => x > 0 ? `慢 ${f(x)} 公里` : `快 ${f(-x)} 公里`, dv = (x) => x > 0 ? `chậm ${f(x)} km/h` : `nhanh ${f(-x)} km/h`;
+      const partsZ = [fl !== null ? `平路還${dz(fl)}` : null, up !== null ? `上坡${dz(up)}` : null].filter(Boolean).join("、");
+      const partsV = [fl !== null ? `đường bằng vẫn ${dv(fl)}` : null, up !== null ? `lên dốc ${dv(up)}` : null].filter(Boolean).join(", ");
+      out.push(T(`沒有 I：跑穩以後${partsZ}。P 要「有差」才會推，所以一定停在差一點的地方（穩態誤差）${up !== null && fl !== null && up > fl ? "；上坡阻力大，差更多" : ""}。→ 打開 I 試試。`,
+        `Không có I: khi đã ổn định ${partsV}. P phải «có lệch» mới đẩy, nên luôn dừng ở chỗ lệch một chút (sai số xác lập)${up !== null && fl !== null && up > fl ? "; lên dốc lực cản lớn nên lệch nhiều hơn" : ""}. → Hãy bật I.`));
+    }
     if (!r.on.I && r.st.down !== null && r.st.down < -0.3) out.push(T(`下坡反過來：重力往前推，車子比目標快 ${f(-r.st.down)} 公里。P 也要「有差」才會煞車，所以停在快一點的地方。`, `Xuống dốc thì ngược lại: trọng lực đẩy tới, xe nhanh hơn mục tiêu ${f(-r.st.down)} km/h. P cũng phải «có lệch» mới phanh, nên dừng ở chỗ nhanh hơn một chút.`));
-    if (r.on.I && r.se !== null && r.se >= 0.3) out.push(T(`有 I，可是還差 ${f(r.se)} 公里：這條路平穩的路段太短，I 還沒存夠（或還沒把多存的放掉），路段就換了。I 要時間，愈小愈慢。`, `Có I nhưng vẫn lệch ${f(r.se)} km/h: đoạn đường ổn định quá ngắn, I chưa kịp cộng đủ (hoặc chưa kịp trả lại phần cộng dư) thì đã sang đoạn khác. I cần thời gian, càng nhỏ càng chậm.`));
+    if (r.on.I && r.se !== null && r.se >= 0.3) out.push(bigD
+      ? T(`有 I，可是還差 ${f(r.se)} 公里：D 太大，速度一變它就往回拉，把 I 和 P 的推力抵掉一部分，反應變慢，路段結束前還沒補完。`, `Có I nhưng vẫn lệch ${f(r.se)} km/h: D quá lớn, tốc độ vừa đổi là kéo lại, triệt tiêu một phần lực đẩy của P và I, phản ứng chậm đi, hết đoạn đường mà vẫn chưa bù xong.`)
+      : T(`有 I，可是還差 ${f(r.se)} 公里：平穩的路段不夠長，I 還沒存夠（或還沒把多存的放掉），路段就換了。I 要時間，份量愈小愈慢。`, `Có I nhưng vẫn lệch ${f(r.se)} km/h: đoạn đường ổn định chưa đủ dài, I chưa kịp cộng đủ (hoặc chưa kịp trả lại phần cộng dư) thì đã sang đoạn khác. I cần thời gian, mức càng nhỏ càng chậm.`));
     if (r.on.I && r.se !== null && r.se < 0.3) out.push(T("有 I：差是 0 的時候，存錢筒裡存的還在繼續推，所以平路、上坡都回到目標。", "Có I: khi lệch bằng 0, phần đã cộng dồn vẫn tiếp tục đẩy, nên cả đường bằng lẫn lên dốc đều về đúng mục tiêu."));
     if (r.over > 1.5) {
-      if (r.on.I && !r.on.D) out.push(T(`衝過頭 ${f(r.over)} 公里：I 在追的時候存了太多，到目標了還在推。→ 加一點 D，或把 I 調小。`, `Vượt quá ${f(r.over)} km/h: I cộng dồn quá nhiều lúc đuổi theo, tới mục tiêu rồi vẫn còn đẩy. → Thêm một chút D, hoặc giảm I.`));
+      if (bigD) out.push(T(`衝過頭 ${f(r.over)} 公里：D 太大，一下推一下拉，修過頭了。→ 把 D 調小。`, `Vượt quá ${f(r.over)} km/h: D quá lớn, lúc đẩy lúc kéo nên sửa quá tay. → Giảm D.`));
+      else if (r.on.I && !r.on.D) out.push(T(`衝過頭 ${f(r.over)} 公里：I 在追的時候存了太多，到目標了還在推。→ 加一點 D，或把 I 調小。`, `Vượt quá ${f(r.over)} km/h: I cộng dồn quá nhiều lúc đuổi theo, tới mục tiêu rồi vẫn còn đẩy. → Thêm một chút D, hoặc giảm I.`));
       else if (r.P >= 6) out.push(T(`衝過頭 ${f(r.over)} 公里：P 太大，加上油門慢半拍，力還沒到它就一直加。→ 把 P 調小，或加 D。`, `Vượt quá ${f(r.over)} km/h: P quá lớn, cộng thêm ga chậm nửa nhịp, lực chưa tới thì cứ tăng. → Giảm P, hoặc thêm D.`));
       else out.push(T(`衝過頭 ${f(r.over)} 公里：油門慢半拍，力來的時候車速已經超過。`, `Vượt quá ${f(r.over)} km/h: ga chậm nửa nhịp, khi lực tới thì tốc độ đã vượt.`));
     }
-    if (r.osc >= 4) out.push(T(`晃了 ${r.osc} 次：修得太猛（P 或 I 太大），每次都修過頭，再往回修。→ 調小 P 或 I，或加 D。`, `Lắc ${r.osc} lần: sửa quá mạnh (P hoặc I quá lớn), lần nào cũng sửa quá rồi lại sửa ngược. → Giảm P hoặc I, hoặc thêm D.`));
+    if (r.osc >= 4 && bigD) out.push(T(`晃了 ${r.osc} 次：D 太大，速度一點點變化它就猛修，加上油門慢半拍，變成一下推一下拉。→ 把 D 調小。`, `Lắc ${r.osc} lần: D quá lớn, tốc độ đổi một chút là sửa mạnh, cộng thêm ga chậm nửa nhịp nên lúc đẩy lúc kéo. → Giảm D.`));
+    else if (r.osc >= 4) out.push(T(`晃了 ${r.osc} 次：修得太猛（P 或 I 太大），每次都修過頭，再往回修。→ 調小 P 或 I，或加 D。`, `Lắc ${r.osc} lần: sửa quá mạnh (P hoặc I quá lớn), lần nào cũng sửa quá rồi lại sửa ngược. → Giảm P hoặc I, hoặc thêm D.`));
     if (r.on.D && r.over < 1) out.push(T(`有 D：快到的時候看到差距縮得快，先往回扣，衝過頭只有 ${f(r.over)} 公里。`, `Có D: sắp tới thì thấy lệch giảm nhanh nên kéo lại trước, chỉ vượt ${f(r.over)} km/h.`));
     if (r.on.D && r.D >= 2 && r.reachT !== null && r.reachT > 12) out.push(T(`D 很大：太早收油門，花了 ${f(r.reachT)} 秒才第一次到目標。D 太大，車子會變得很「保守」。`, `D rất lớn: nhả ga quá sớm, mất ${f(r.reachT)} giây mới tới mục tiêu lần đầu. D quá lớn làm xe trở nên «rụt rè».`));
     if (r.curveOver > 2) out.push(T(`進彎時比目標快 ${f(r.curveOver)} 公里：規劃把目標降下來了，可是回授要等差出現才煞，慢半拍。第 1 節第 12 張的「前饋」，就是用來提早煞的。`, `Vào cua nhanh hơn mục tiêu ${f(r.curveOver)} km/h: kế hoạch đã hạ mục tiêu, nhưng hồi tiếp phải đợi có lệch mới phanh nên chậm nửa nhịp. «Tiền khiển» ở slide 12 tiết 1 dùng để phanh sớm.`));
-    if (r.cup < 95) out.push(T(`咖啡灑了 ${Math.round(100 - r.cup)}%：油門變化太突然（急動度）。P 太大或 D 太大，油門都會變得很猛。`, `Cà phê đổ ${Math.round(100 - r.cup)}%: ga thay đổi quá đột ngột (độ giật). P hoặc D quá lớn đều làm ga thay đổi mạnh.`));
+    if (r.cup < 95) { const who = bigD ? T("D 太大", "D quá lớn") : (bigP ? T("P 太大", "P quá lớn") : T("修得太猛", "sửa quá mạnh"));
+      out.push(T(`咖啡灑了 ${Math.round(100 - r.cup)}%：${who}，油門一下踩一下放，變化太突然（急動度）。`, `Cà phê đổ ${Math.round(100 - r.cup)}%: ${who}, ga lúc đạp lúc nhả, thay đổi quá đột ngột (độ giật).`)); }
     if (r.g.acc === 2 && r.g.stab === 2 && r.g.comf === 2) out.push(T("很棒！又準、又穩、又舒服。可以換一個環境，看同一組設定還好不好用。", "Rất tốt! Vừa chính xác, vừa ổn định, vừa êm. Hãy thử môi trường khác xem bộ cài đặt này còn tốt không."));
     if (prev) {
       const better = (a, b) => (a < b - 0.2 ? T("變好", "tốt hơn") : (a > b + 0.2 ? T("變差", "kém hơn") : T("差不多", "gần như nhau")));
@@ -829,7 +855,20 @@
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
     ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); app.on[k] = app[k] > 0; } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
     if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block";
+      if (q.has("audit")) audit();
       if (q.has("finish")) { while (!app.sim.state.done) tick(); updatePanel(); drawAll(); app.result = buildResult(); $("showRes").disabled = false; showResult(); } }
+  }
+  // 檢查用：?audit=1 把每個情境 × 幾組設定跑完，結果寫進 <pre id="audit">（畫面上不會出現）
+  function audit() {
+    const sets = [["只開P", { P: 2, I: 0, D: 0 }, { P: 1, I: 0, D: 0 }], ["P大", { P: 10, I: 0, D: 0 }, { P: 1, I: 0, D: 0 }], ["PI", { P: 3, I: 1.5, D: 0 }, { P: 1, I: 1, D: 0 }],
+      ["PID", { P: 3, I: 1.5, D: 1 }, { P: 1, I: 1, D: 1 }], ["D大", { P: 3, I: 1.5, D: 3.5 }, { P: 1, I: 1, D: 1 }], ["只開I", { P: 0, I: 1, D: 0 }, { P: 0, I: 1, D: 0 }]];
+    const out = [];
+    for (const k of Object.keys(LM.PRESETS)) for (const [name, g, on] of sets) {
+      applyPreset(k, true); Object.assign(app, g); app.on = { P: !!on.P, I: !!on.I, D: !!on.D }; app.runs = []; app.trace = []; newRun();
+      while (!app.sim.state.done) tick();
+      const r = buildResult(); out.push({ k, name, g: r.g, se: r.se, st: r.st, track: +r.track.toFixed(2), over: +r.over.toFixed(2), curveOver: +r.curveOver.toFixed(2), under: +r.under.toFixed(2), osc: r.osc, reachT: r.reachT, cup: Math.round(r.cup), stalled: r.stalled, diag: diagnose(r, null) });
+    }
+    const pre = document.createElement("pre"); pre.id = "audit"; pre.style.display = "none"; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
   }
   function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2200); }
   init();
