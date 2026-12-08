@@ -947,7 +947,7 @@
       applyGains();
     });
     $("showRes").onclick = showResult;
-    $("hwBtn").onclick = () => { if (app.hw) { hwRender(); window.scrollTo(0, 0); } else hwAskId(); };
+    $("hwBtn").onclick = () => { if (app.hw) { hwRender(); window.scrollTo(0, 0); return; } const sv = hwLoad(); if (sv) { app.hw = sv; hwApplyStep(); window.scrollTo(0, 0); } else hwAskId(); };
     $("hwIdGo").onclick = hwSubmitId; $("hwIdIn").onkeydown = (e) => { if (e.key === "Enter") hwSubmitId(); };
     $("hwIdClose").onclick = () => { $("hwId").style.display = "none"; };
     $("hwAnalyze").onclick = hwAnalysis;
@@ -971,7 +971,11 @@
     window.addEventListener("resize", resize);
     applyLang(); slowLabel(); loadInitial(); syncInputs(); resize(); newRun();
     { const q0 = new URLSearchParams(location.search); if (q0.has("teacher")) { teacherPage(); return; }
-      const saved = hwLoad(); if (saved) { app.hw = saved; hwApplyStep(); } else if (q0.has("hw")) hwAskId(); }
+      // 12/08 使用者：老師示範時「無法進行第二次 P，會顯示要求按 I」——同一台瀏覽器試過作業，一般網址也自動接回作業模式。
+      // 改成：網址有 ?hw 才自動接回；一般網址是自由實驗，有沒做完的作業就提示按「課後作業」繼續。
+      const saved = hwLoad();
+      if (q0.has("hw")) { if (saved) { app.hw = saved; hwApplyStep(); } else hwAskId(); }
+      else if (saved) setTimeout(() => toast(T(`有一份沒做完的作業（學號 ${saved.id}），按右上角「📝 課後作業」繼續。`, `Có bài tập chưa xong (MSSV ${saved.id}), bấm «📝 Bài tập» ở góc trên để làm tiếp.`)), 600); }
     // 測試用：?snap=秒 直接算到那一刻
     const q = new URLSearchParams(location.search);
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
