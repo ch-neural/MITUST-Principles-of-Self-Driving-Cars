@@ -442,14 +442,14 @@
     const mark = ["✘", "△", "✔"], col = ["var(--red)", "var(--amber)", "var(--green)"];
     const grade = (v, zh, vi, szh, svi) => `<div class="grade"><div class="m" style="color:${col[v]}">${mark[v]}</div><div class="t">${T(zh, vi)}</div><div class="s">${T(szh, svi)}</div></div>`;
     let h = `<div class="cfg">${T("這一趟的設定：", "Cài đặt lần này: ")}${r.cfg}${r.changed ? T("（中途改過）", " (đã đổi giữa chừng)") : ""}</div>`;
-    h += `<div class="grades">${(r.se !== null ? grade(r.g.acc, "準", "Chính xác", `停下來差 ${f(r.se)} 公里`, `lệch khi ổn định ${f(r.se)} km/h`) : grade(r.g.acc, "準", "Chính xác", `平均差 ${f(r.track)} 公里`, `lệch trung bình ${f(r.track)} km/h`))}${grade(r.g.stab, "穩", "Ổn định", `衝過頭 ${f(r.over)}・晃 ${r.osc} 次`, `vượt ${f(r.over)} · lắc ${r.osc} lần`)}${grade(r.g.comf, "舒服", "Êm", `咖啡剩 ${Math.round(r.cup)}%`, `cà phê còn ${Math.round(r.cup)}%`)}</div>`;
+    h += `<div class="grades">${(r.se !== null ? grade(r.g.acc, "準", "Chính xác", `跑穩後還差 ${f(r.se)} 公里`, `lệch khi đã chạy ổn định ${f(r.se)} km/h`) : grade(r.g.acc, "準", "Chính xác", `平均差 ${f(r.track)} 公里`, `lệch trung bình ${f(r.track)} km/h`))}${grade(r.g.stab, "穩", "Ổn định", `衝過頭 ${f(r.over)}・晃 ${r.osc} 次`, `vượt ${f(r.over)} · lắc ${r.osc} lần`)}${grade(r.g.comf, "舒服", "Êm", `咖啡剩 ${Math.round(r.cup)}%`, `cà phê còn ${Math.round(r.cup)}%`)}</div>`;
     const row = (zh, vi, a, b) => `<tr><td>${T(zh, vi)}</td><td>${a}</td>${prev ? `<td>${b}</td>` : ""}</tr>`;
     const P = prev || {};
     h += `<table class="rt"><tr><th></th><th>${T("這一趟", "Lần này")}</th>${prev ? `<th>${T("上一趟", "Lần trước")}</th>` : ""}</tr>`;
     if (prev) h += row("設定", "Cài đặt", r.cfg, P.cfg);
-    h += row("平路停下來差（公里）", "Đường bằng: lệch khi ổn định (km/h)", f(r.st.flat), f(P.st && P.st.flat));
-    h += row("上坡停下來差", "Lên dốc: lệch khi ổn định", f(r.st.up), f(P.st && P.st.up));
-    h += row("下坡停下來差", "Xuống dốc: lệch khi ổn định", f(r.st.down), f(P.st && P.st.down));
+    h += row("平路跑穩後還差（公里）", "Đường bằng: lệch khi đã chạy ổn định (km/h)", f(r.st.flat), f(P.st && P.st.flat));
+    h += row("上坡跑穩後還差", "Lên dốc: lệch khi đã chạy ổn định", f(r.st.up), f(P.st && P.st.up));
+    h += row("下坡跑穩後還差", "Xuống dốc: lệch khi đã chạy ổn định", f(r.st.down), f(P.st && P.st.down));
     h += row("全程平均差", "Lệch trung bình cả quãng", f(r.track), f(P.track));
     h += row("最大衝過頭（平路、上坡）", "Vượt quá lớn nhất (đường bằng, lên dốc)", f(r.over), f(P.over));
     h += row("最大落後", "Chậm hơn lớn nhất", f(r.under), f(P.under));
@@ -457,7 +457,7 @@
     h += row("第一次到目標（秒）", "Lần đầu tới mục tiêu (giây)", f(r.reachT), f(P.reachT));
     h += row("進彎時比目標快", "Vào cua nhanh hơn mục tiêu", f(r.curveOver), f(P.curveOver));
     h += row("咖啡剩下", "Cà phê còn", Math.round(r.cup) + "%", P.cup !== undefined ? Math.round(P.cup) + "%" : "–");
-    h += `</table><div class="note">${T("「停下來差」＝目標不變、跑穩了以後，平均還差多少（正的＝慢了）。空白＝這條路沒有這種路段。", "«Lệch khi ổn định» = khi mục tiêu không đổi và xe đã chạy ổn định, trung bình còn lệch bao nhiêu (dương = chậm hơn). Trống = đường này không có đoạn như vậy.")}</div>`;
+    h += `</table><div class="note">${T("「跑穩後還差」＝目標和坡度都不變、車速穩定以後，平均還差多少，也就是穩態誤差（正的＝慢了，負的＝快了）。空白＝這條路沒有這種路段。", "«Lệch khi đã chạy ổn định» = khi mục tiêu và độ dốc không đổi, tốc độ đã ổn định, trung bình còn lệch bao nhiêu, tức là sai số xác lập (dương = chậm hơn, âm = nhanh hơn). Trống = đường này không có đoạn như vậy.")}</div>`;
     h += `<b style="display:block;margin-top:10px">${T("為什麼會這樣？", "Vì sao lại như vậy?")}</b><ul class="diag">${diagnose(r, prev).map((x) => `<li>${x}</li>`).join("")}</ul>`;
     $("rBody").innerHTML = h; $("result").style.display = "flex";
   }
@@ -487,7 +487,7 @@
     if (prev) {
       const better = (a, b) => (a < b - 0.2 ? T("變好", "tốt hơn") : (a > b + 0.2 ? T("變差", "kém hơn") : T("差不多", "gần như nhau")));
       const a1 = r.se !== null ? r.se : r.track, a0 = prev.se !== null && prev.se !== undefined ? prev.se : prev.track;
-      out.push(T(`和上一趟（${prev.cfg}）比：差${better(a1, a0)}、衝過頭${better(r.over, prev.over)}、咖啡${r.cup > prev.cup + 2 ? "灑得比較少" : (r.cup < prev.cup - 2 ? "灑得比較多" : "差不多")}。`,
+      out.push(T(`和上一趟（${prev.cfg}）比：跑穩後的差${better(a1, a0)}、衝過頭${better(r.over, prev.over)}、咖啡${r.cup > prev.cup + 2 ? "灑得比較少" : (r.cup < prev.cup - 2 ? "灑得比較多" : "差不多")}。`,
         `So với lần trước (${prev.cfg}): độ lệch ${better(a1, a0)}, vượt quá ${better(r.over, prev.over)}, cà phê ${r.cup > prev.cup + 2 ? "đổ ít hơn" : (r.cup < prev.cup - 2 ? "đổ nhiều hơn" : "gần như nhau")}.`));
     }
     if (r.changed) out.push(T("這一趟中途改過設定，上面的數字是前後混在一起的；要比較，最好一趟只用一組設定。", "Lần này đã đổi cài đặt giữa chừng nên số liệu bị trộn; muốn so sánh thì mỗi lần chỉ dùng một bộ cài đặt."));
