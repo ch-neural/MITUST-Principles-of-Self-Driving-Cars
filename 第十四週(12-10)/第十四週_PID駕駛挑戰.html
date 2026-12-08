@@ -75,11 +75,14 @@
   .rt{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}
   .rt th,.rt td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:right} .rt th:first-child,.rt td:first-child{text-align:left}
   .rt th{color:var(--mute);font-weight:600}
+  .rt td.cur,.rt th.cur{background:rgba(242,177,52,.10)}
+  .rt td:not(:first-child){white-space:nowrap}
   .diag{margin:8px 0 0;padding-left:18px;line-height:1.55;font-size:14px} .diag li{margin:4px 0}
   .cfg{font-size:13px;color:var(--mute);margin-bottom:6px}
   #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--green);color:#06231f;border-radius:9px;padding:8px 14px;font-weight:700;display:none;z-index:9}
   #shareBox{display:none;width:100%;font-size:12px;padding:6px;border-radius:6px;border:1px solid var(--line);background:#0b1422;color:var(--ink)}
   #envToggle,#tabbar{display:none}
+  .phoneOnly{display:none!important} .ib .ico{display:none}
   #tabbar{position:sticky;top:0;z-index:5;background:var(--bg);gap:4px;padding:6px 0}
   #tabbar button{flex:1;padding:9px 4px;font-size:14px;background:#1d3a5a}
   #tabbar button.on{background:var(--amber);color:#10203a;font-weight:800}
@@ -90,7 +93,11 @@
     #stage{order:1} #ctrl{order:2} #tabbar{order:3;display:flex} #gridWrap{order:4;margin-top:0} #pane-explain{order:5;margin-top:0!important} #pane-prof{order:6}
     .pane{display:none}
     body[data-tab=think] #pane-think, body[data-tab=set] #pane-set, body[data-tab=explain] #pane-explain, body[data-tab=prof] #pane-prof{display:block}
-    .hideM{display:none} #ctrl .row{margin:6px 0;gap:6px} #ctrl button{padding:8px 10px} button.go{padding:8px 14px} #msg{flex-basis:100%}
+    .hideM{display:none} .deskOnly{display:none!important} .phoneOnly{display:flex!important} button.phoneOnly{display:inline-flex!important}
+    #ctrl .row{margin:6px 0;gap:6px;flex-wrap:nowrap} #ctrl button{min-height:42px;padding:6px 10px;justify-content:center;align-items:center}
+    button.go{padding:6px 14px;flex:1 1 auto;white-space:nowrap} .ib{min-width:44px;display:inline-flex} .ib .ico{display:inline;font-size:18px} .ib .lb{display:none}
+    #msg{display:none} #msg:not(:empty){display:block}
+    #coach{min-height:48px!important;font-size:13.5px!important;padding:6px 12px!important}
     #coach{position:static;transform:none;max-width:100%;margin-top:6px;min-height:62px;display:block;font-size:14px} #coach.idle{background:rgba(255,255,255,.12);color:var(--mute)} }
 </style>
 </head>
@@ -121,12 +128,14 @@
   <div id="ctrl">
   <div class="row">
     <button id="go" class="go"></button>
-    <button id="slow"></button>
-    <button id="reset"><span class="zh">重來</span><span class="vi">Làm lại</span></button>
-    <button id="showRes" disabled><span class="zh">結果分析</span><span class="vi">Phân tích kết quả</span></button>
+    <button id="slow" class="ib"></button>
+    <button id="prevM" class="ib phoneOnly" title="上一格"><span class="ico">◀</span></button>
+    <button id="nextM" class="ib phoneOnly" title="下一格"><span class="ico">▶</span></button>
+    <button id="reset" class="ib"><span class="ico">↺</span><span class="lb"><span class="zh">重來</span><span class="vi">Làm lại</span></span></button>
+    <button id="showRes" class="ib" disabled><span class="ico">📊</span><span class="lb"><span class="zh">結果分析</span><span class="vi">Phân tích kết quả</span></span></button>
     <span id="msg" class="lbl2"></span>
   </div>
-  <div class="row" id="stepRow">
+  <div class="row deskOnly" id="stepRow">
     <span class="lbl2 hideM"><b style="color:var(--ink)"><span class="zh">格放</span><span class="vi">Xem từng khung</span></b><span class="zh">（暫停時用）：</span><span class="vi"> (khi tạm dừng):</span></span>
     <button id="prev"><span class="zh">◀ 上一格</span><span class="vi">◀ Khung trước</span></button>
     <button id="next"><span class="zh">下一格 ▶</span><span class="vi">Khung sau ▶</span></button>
@@ -165,6 +174,9 @@
   </div>
   <div class="card pane" id="pane-explain" style="margin-top:10px">
     <h3><span class="zh">現在發生什麼事：一項一項看</span><span class="vi">Chuyện gì đang xảy ra: xem từng mục</span></h3>
+    <div class="row phoneOnly" style="margin:4px 0 6px"><span class="lbl2"><span class="zh">每格</span><span class="vi">Mỗi khung</span></span>
+      <span class="seg"><button data-st="0.1" class="on">0.1 <span class="zh">秒</span><span class="vi">giây</span></button><button data-st="0.5">0.5 <span class="zh">秒</span><span class="vi">giây</span></button><button data-st="1">1 <span class="zh">秒</span><span class="vi">giây</span></button></span>
+      <span id="clock2" class="lbl2"></span></div>
     <div id="explain" class="expl"></div>
   </div>
   </div>
@@ -367,7 +379,7 @@
   };
   function setMsg(k) { app.msgKey = k; $("msg").textContent = T(...MSG[k]); }
   function goLabel(st) { if (st) app.goState = st; const L = { start: ["開車 ▶", "Chạy ▶"], pause: ["暫停 ⏸", "Tạm dừng ⏸"], cont: ["繼續 ▶", "Tiếp tục ▶"], again: ["再跑一次 ▶", "Chạy lại ▶"] }[app.goState]; $("go").textContent = T(...L); }
-  function slowLabel() { $("slow").textContent = app.timeScale === 3 ? T("慢動作", "Chạy chậm") : T("正常速度", "Tốc độ thường"); }
+  function slowLabel() { $("slow").innerHTML = `<span class="ico">${app.timeScale === 3 ? "🐢" : "🐇"}</span><span class="lb">${app.timeScale === 3 ? T("慢動作", "Chạy chậm") : T("正常速度", "Tốc độ thường")}</span>`; $("slow").title = app.timeScale === 3 ? T("慢動作", "Chạy chậm") : T("正常速度", "Tốc độ thường"); }
 
   function loadInitial() {
     const h = location.hash.startsWith("#s=") ? LM.decodeState(location.hash.slice(3)) : null;
@@ -399,7 +411,7 @@
     $("go").disabled = !app.sim; setMsg(app.sim ? "" : "empty");
     if (app.sim) pushHist(); save(); drawAll(); updatePanel(); explain(true); stepButtons();
   }
-  function stepButtons() { const off = !app.sim || app.running; $("prev").disabled = off || app.hist.length < 2; $("next").disabled = off || (app.sim && app.sim.state.done); }
+  function stepButtons() { const off = !app.sim || app.running; for (const id of ["prev", "prevM"]) $(id).disabled = off || app.hist.length < 2; for (const id of ["next", "nextM"]) $(id).disabled = off || (app.sim && app.sim.state.done); }
 
   // ───────── 每 0.01 秒
   function tick() {
@@ -452,21 +464,25 @@
     h += `<div class="grades">${(r.se !== null ? grade(r.g.acc, "準", "Chính xác", `跑穩後還差 ${f(r.se)} 公里`, `lệch khi đã chạy ổn định ${f(r.se)} km/h`) : grade(r.g.acc, "準", "Chính xác", `平均差 ${f(r.track)} 公里`, `lệch trung bình ${f(r.track)} km/h`))}${grade(r.g.stab, "穩", "Ổn định", `衝過頭 ${f(r.over)}・晃 ${r.osc} 次`, `vượt ${f(r.over)} · lắc ${r.osc} lần`)}${grade(r.g.comf, "舒服", "Êm", `咖啡剩 ${Math.round(r.cup)}%`, `cà phê còn ${Math.round(r.cup)}%`)}</div>`;
     h += `<div class="note" style="margin:-4px 0 8px">${T("✔ 好　△ 還可以　✘ 要改進。準：跑穩後還差 < 0.3 公里 ✔、< 1 △（沒有穩定路段時看平均差：< 1 ✔、< 2.5 △）；穩：衝過頭 < 1 公里且晃 ≤ 2 次 ✔、衝過頭 < 2.5 且晃 ≤ 6 次 △；舒服：咖啡剩 ≥ 95% ✔、≥ 80% △。",
       "✔ tốt　△ tạm được　✘ cần cải thiện. Chính xác: lệch khi đã ổn định < 0,3 km/h ✔, < 1 △ (không có đoạn ổn định thì xem lệch trung bình: < 1 ✔, < 2,5 △); Ổn định: vượt < 1 km/h và lắc ≤ 2 lần ✔, vượt < 2,5 và lắc ≤ 6 lần △; Êm: cà phê còn ≥ 95% ✔, ≥ 80% △.")}</div>`;
-    const row = (zh, vi, a, b) => `<tr><td>${T(zh, vi)}</td><td>${a}</td>${prev ? `<td>${b}</td>` : ""}</tr>`;
-    const P = prev || {};
-    h += `<table class="rt"><tr><th></th><th>${T("這一趟", "Lần này")}</th>${prev ? `<th>${T("上一趟", "Lần trước")}</th>` : ""}</tr>`;
-    if (prev) h += row("設定", "Cài đặt", r.cfg, P.cfg);
-    h += row("平路跑穩後還差（公里）", "Đường bằng: lệch khi đã chạy ổn định (km/h)", f(r.st.flat), f(P.st && P.st.flat));
-    h += row("上坡跑穩後還差", "Lên dốc: lệch khi đã chạy ổn định", f(r.st.up), f(P.st && P.st.up));
-    h += row("下坡跑穩後還差", "Xuống dốc: lệch khi đã chạy ổn định", f(r.st.down), f(P.st && P.st.down));
-    h += row("全程平均差", "Lệch trung bình cả quãng", f(r.track), f(P.track));
-    h += row("最大衝過頭（平路、上坡）", "Vượt quá lớn nhất (đường bằng, lên dốc)", f(r.over), f(P.over));
-    h += row("最大落後", "Chậm hơn lớn nhất", f(r.under), f(P.under));
-    h += row("晃了幾次", "Số lần lắc", r.osc, P.osc ?? "–");
-    h += row("第一次到目標（秒）", "Lần đầu tới mục tiêu (giây)", f(r.reachT), f(P.reachT));
-    h += row("進彎時比目標快", "Vào cua nhanh hơn mục tiêu", f(r.curveOver), f(P.curveOver));
-    h += row("咖啡剩下", "Cà phê còn", Math.round(r.cup) + "%", P.cup !== undefined ? Math.round(P.cup) + "%" : "–");
-    h += `</table><div class="note">${T("「跑穩後還差」＝目標和坡度都不變、車速穩定以後，平均還差多少，也就是穩態誤差（正的＝慢了，負的＝快了）。空白＝這條路沒有這種路段。", "«Lệch khi đã chạy ổn định» = khi mục tiêu và độ dốc không đổi, tốc độ đã ổn định, trung bình còn lệch bao nhiêu, tức là sai số xác lập (dương = chậm hơn, âm = nhanh hơn). Trống = đường này không có đoạn như vậy.")}</div>`;
+    // 最近三趟（這一趟＋前兩趟有跑完的），方便分別測 P、I、D
+    const cols = [r, ...app.runs.map((x) => x.res).filter(Boolean)].slice(0, 3);
+    const heads = [T("這一趟", "Lần này"), T("上一趟", "Lần trước"), T("上上趟", "Lần trước nữa")];
+    const row = (zh, vi, fn) => `<tr><td>${T(zh, vi)}</td>${cols.map((c, n) => `<td${n === 0 ? ' class="cur"' : ""}>${fn(c)}</td>`).join("")}</tr>`;
+    const gm = (c) => `<span style="color:${col[c.g.acc]}">${mark[c.g.acc]}</span> <span style="color:${col[c.g.stab]}">${mark[c.g.stab]}</span> <span style="color:${col[c.g.comf]}">${mark[c.g.comf]}</span>`;
+    h += `<div style="overflow-x:auto"><table class="rt"><tr><th></th>${cols.map((c, n) => `<th${n === 0 ? ' class="cur"' : ""}>${heads[n]}</th>`).join("")}</tr>`;
+    h += row("設定", "Cài đặt", (c) => c.cfg.replace(/　/g, "<br>"));
+    h += row("評分（準・穩・舒服）", "Điểm (chính xác · ổn định · êm)", gm);
+    h += row("平路跑穩後還差（公里）", "Đường bằng: lệch khi đã chạy ổn định (km/h)", (c) => f(c.st.flat));
+    h += row("上坡跑穩後還差", "Lên dốc: lệch khi đã chạy ổn định", (c) => f(c.st.up));
+    h += row("下坡跑穩後還差", "Xuống dốc: lệch khi đã chạy ổn định", (c) => f(c.st.down));
+    h += row("全程平均差", "Lệch trung bình cả quãng", (c) => f(c.track));
+    h += row("最大衝過頭（平路、上坡）", "Vượt quá lớn nhất (đường bằng, lên dốc)", (c) => f(c.over));
+    h += row("最大落後", "Chậm hơn lớn nhất", (c) => f(c.under));
+    h += row("晃了幾次", "Số lần lắc", (c) => c.osc);
+    h += row("第一次到目標（秒）", "Lần đầu tới mục tiêu (giây)", (c) => f(c.reachT));
+    h += row("進彎時比目標快", "Vào cua nhanh hơn mục tiêu", (c) => f(c.curveOver));
+    h += row("咖啡剩下", "Cà phê còn", (c) => Math.round(c.cup) + "%");
+    h += `</table></div><div class="note">${T("「跑穩後還差」＝目標和坡度都不變、車速穩定以後，平均還差多少，也就是穩態誤差（正的＝慢了，負的＝快了）。空白＝這條路沒有這種路段。表格最多顯示最近三趟；換環境會重新開始。", "«Lệch khi đã chạy ổn định» = khi mục tiêu và độ dốc không đổi, tốc độ đã ổn định, trung bình còn lệch bao nhiêu, tức là sai số xác lập (dương = chậm hơn, âm = nhanh hơn). Trống = đường này không có đoạn như vậy. Bảng hiện tối đa ba lần gần nhất; đổi môi trường sẽ bắt đầu lại.")}</div>`;
     h += `<b style="display:block;margin-top:10px">${T("為什麼會這樣？", "Vì sao lại như vậy?")}</b><ul class="diag">${diagnose(r, prev).map((x) => `<li>${x}</li>`).join("")}</ul>`;
     $("rBody").innerHTML = h; $("result").style.display = "flex";
   }
@@ -600,7 +616,7 @@
       `實際出力 ${dir(s.Fa)} ${P(s.Fa)}，阻力要 ${P(R)}（風 ${P(s.res.air)}、輪胎 ${P(s.res.roll)}、坡 ${sg}${P(s.res.grade)}${g > 0 ? "，上坡" : g < 0 ? "，下坡在幫忙推" : ""}）。${s.a > 0.05 ? "推的比較大 → 車子<b>加速</b>" : s.a < -0.05 ? "拉的比較大 → 車子<b>變慢</b>" : "兩邊一樣大 → 車速<b>不變</b>"}（每秒 ${av} 公里）。`,
       `Lực thực tế ${dir(s.Fa)} ${P(s.Fa)}, lực cản cần ${P(R)} (gió ${P(s.res.air)}, lốp ${P(s.res.roll)}, dốc ${sg}${P(s.res.grade)}${g > 0 ? ", đang lên dốc" : g < 0 ? ", xuống dốc đang đẩy giúp" : ""}). ${s.a > 0.05 ? "Lực đẩy lớn hơn → xe <b>tăng tốc</b>" : s.a < -0.05 ? "Lực kéo lớn hơn → xe <b>chậm lại</b>" : "Hai bên bằng nhau → tốc độ <b>không đổi</b>"} (mỗi giây ${av} km/h).`);
     box.innerHTML = html;
-    $("clock").textContent = T(`第 ${s.t.toFixed(1)} 秒・${Math.round(s.s)} m`, `Giây ${s.t.toFixed(1)} · ${Math.round(s.s)} m`);
+    $("clock").textContent = $("clock2").textContent = T(`第 ${s.t.toFixed(1)} 秒・${Math.round(s.s)} m`, `Giây ${s.t.toFixed(1)} · ${Math.round(s.s)} m`);
   }
 
   // ───────── 教練提示（每趟每種一次）
@@ -672,7 +688,7 @@
   // ───────── 畫面：俯視地圖
   let MW = 800, MH = 320, PW = 800, PH = 230;
   function fit(c, h) { const dpr = window.devicePixelRatio || 1, w = c.clientWidth; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0); return w; }
-  function resize() { MH = $("map").clientWidth < 520 ? 230 : 320; MW = fit($("map"), MH); if ($("prof").clientWidth > 0) PW = fit($("prof"), 230); drawAll(); }
+  function resize() { const mw = $("map").clientWidth; MH = mw < 420 ? 205 : (mw < 520 ? 230 : 320); MW = fit($("map"), MH); if ($("prof").clientWidth > 0) PW = fit($("prof"), 230); drawAll(); }
   function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
   function drawMap() {
@@ -843,9 +859,10 @@
     $("envToggle").onclick = () => document.body.classList.toggle("envOpen");
     document.querySelectorAll("#tabbar button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
     setTab("think");
-    $("prev").onclick = () => { stepBy(-1); stepButtons(); if (isPhone()) setTab("explain"); };
-    $("next").onclick = () => { stepBy(1); stepButtons(); if (isPhone()) setTab("explain"); };
-    document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { app.stepSize = +b.dataset.st; document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("on", x === b)); });
+    $("prev").onclick = $("prevM").onclick = () => { stepBy(-1); stepButtons(); if (isPhone()) setTab("explain"); };
+    $("next").onclick = $("nextM").onclick = () => { stepBy(1); stepButtons(); if (isPhone()) setTab("explain"); };
+    document.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { app.stepSize = +b.dataset.st; document.querySelectorAll("[data-st]").forEach((x) => x.classList.toggle("on", x.dataset.st === b.dataset.st)); });
+    $("prevM").title = T("上一格", "Khung trước"); $("nextM").title = T("下一格", "Khung sau");
     $("slow").onclick = () => { app.timeScale = app.timeScale === 3 ? 1 : 3; slowLabel(); };
     $("reset").onclick = () => newRun();
     const applyGains = () => { labels(); if (app.sim) { app.sim.setGains(eff("P"), eff("I"), eff("D")); if (app.sim.state.t > 0.05 && app.m) app.m.changed = true; } save(); explain(true); updatePanel(); };
@@ -873,11 +890,13 @@
     const q = new URLSearchParams(location.search);
     if (q.has("preset") && LM.PRESETS[q.get("preset")]) { applyPreset(q.get("preset")); }
     ["P", "I", "D"].forEach((k) => { if (q.has(k)) { app[k] = +q.get(k); app.on[k] = app[k] > 0; } }); if (q.has("P") || q.has("I") || q.has("D")) { syncInputs(); newRun(); }
+    if (q.has("tab")) setTab(q.get("tab")); if (q.has("envopen")) document.body.classList.add("envOpen");  // 檢查用
     if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block";
       if (q.has("audit")) audit();
       if (q.has("prev")) {  // 檢查用：先用 prev=P,I,D 跑一趟，再用目前設定跑，測「和上一趟比」
-        const keep = { P: app.P, I: app.I, D: app.D, on: Object.assign({}, app.on) }, [p0, i0, d0] = q.get("prev").split(",").map(Number);
-        Object.assign(app, { P: p0, I: i0, D: d0 }); app.on = { P: p0 > 0, I: i0 > 0, D: d0 > 0 }; newRun(); while (!app.sim.state.done) tick(); app.result = buildResult();
+        const keep = { P: app.P, I: app.I, D: app.D, on: Object.assign({}, app.on) };
+        for (const cfg of q.get("prev").split(";")) { const [p0, i0, d0] = cfg.split(",").map(Number);
+          Object.assign(app, { P: p0, I: i0, D: d0 }); app.on = { P: p0 > 0, I: i0 > 0, D: d0 > 0 }; newRun(); while (!app.sim.state.done) tick(); app.result = buildResult(); }
         Object.assign(app, { P: keep.P, I: keep.I, D: keep.D }); app.on = keep.on; newRun(); syncInputs();
       }
       if (q.has("finish")) { while (!app.sim.state.done) tick(); updatePanel(); drawAll(); app.result = buildResult(); $("showRes").disabled = false; showResult(); } }
