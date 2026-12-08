@@ -82,7 +82,9 @@
   #hwBtn{background:#3b4f9a;color:#fff;padding:7px 12px;white-space:nowrap}
   #hwBox{display:none;margin:8px 0;border-color:var(--amber)} body.hw #hwBox{display:block}
   body.hw #envToggle, body.hw #envBox, body.hw #share{display:none!important}
-  .hwHead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .hwHead{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+  .hwWhoBox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #hwEnvBtn{padding:4px 10px;font-size:13px;border:1px solid var(--amber);color:var(--amber);background:transparent;border-radius:8px}
   .hwSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
   .hwSteps div{background:#0f2036;border-radius:8px;padding:6px;text-align:center;font-size:13px;line-height:1.3}
   .hwSteps div.cur{outline:2px solid var(--amber)} .hwSteps div.ok{color:var(--green)} .hwSteps div.lock{opacity:.45}
@@ -143,7 +145,7 @@
   </div>
 
   <div id="hwBox" class="card">
-    <div class="hwHead"><b><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập về nhà</span></b><span id="hwWho" class="lbl2"></span></div>
+    <div class="hwHead"><b><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập về nhà</span></b><span class="hwWhoBox"><span id="hwWho" class="lbl2"></span><button id="hwEnvBtn"><span class="zh">🔄 換情境</span><span class="vi">🔄 Đổi tình huống</span></button></span></div>
     <div id="hwSteps" class="hwSteps"></div>
     <div id="hwTip" class="hwTip"></div>
     <div id="hwNow" class="hwNow"></div>
@@ -232,6 +234,7 @@
   <input id="hwIdIn" placeholder="A012" maxlength="20" autocomplete="off">
   <div class="lbl2" style="margin-top:8px"><span class="zh">選一個情境</span><span class="vi">Chọn một tình huống</span></div>
   <div id="hwEnvPick" class="envs" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))"></div>
+  <div id="hwIdNote" class="note" style="color:var(--amber)"></div>
   <div id="hwIdErr" class="note" style="color:var(--red)"></div>
   <div class="row"><button id="hwIdGo" class="go"><span class="zh">開始</span><span class="vi">Bắt đầu</span></button></div>
 </div></div>
@@ -950,7 +953,9 @@
     $("hwAnalyze").onclick = hwAnalysis;
     $("hwAct").onclick = () => { const hw = app.hw; if (!hw) return; if (hw.step >= 3) return hwAnalysis(); const k = hwNeed(); if (k) return hwToggle(k); $("go").click(); hwRender(); };
     $("hwTune").onclick = () => { if (isPhone()) { setTab("set"); document.getElementById("tabbar").scrollIntoView({ behavior: "smooth" }); } else $("pane-set").scrollIntoView({ behavior: "smooth", block: "center" }); };
-    $("hwRedo").onclick = () => { if (!app.hw) return; $("hwIdIn").value = app.hw.id; app.hwPick = app.hw.env; hwAskId(); };
+    // 12/08 使用者：作業模式「找不到可切換情境的」→ 作業框上方加「換情境」鍵（和重新開始作業一樣打開選情境的視窗）
+    const hwReopen = () => { if (!app.hw) return; $("hwIdIn").value = app.hw.id; app.hwPick = app.hw.env; hwAskId(app.hw.runs.length); };
+    $("hwRedo").onclick = hwReopen; $("hwEnvBtn").onclick = hwReopen;
     $("hwExit").onclick = hwExit;
     $("rClose").onclick = $("rClose2").onclick = () => { $("result").style.display = "none"; };
     $("rAgain").onclick = () => { $("result").style.display = "none"; newRun(); if (isPhone()) setTab("set"); };
@@ -1122,8 +1127,9 @@
     };
   }
   function hwExit() { app.hw = null; document.body.classList.remove("hw"); document.querySelectorAll(".tgHint").forEach((x) => x.remove()); document.querySelectorAll(".tg").forEach((x) => x.classList.remove("pulse")); try { localStorage.removeItem("w14hw"); } catch (e) {} for (const k of ["P", "I", "D"]) $("tg-" + k.toLowerCase()).disabled = false; setMsg(""); applyPreset(app.preset); }
-  function hwAskId() {
+  function hwAskId(done) {
     $("hwIdErr").textContent = ""; app.hwPick = app.hwPick || "slide";
+    $("hwIdNote").textContent = done ? T(`換情境或按「開始」會重新開始作業，已經跑的 ${done} 趟不算。`, `Đổi tình huống hoặc bấm «Bắt đầu» sẽ làm lại từ đầu, ${done} lần đã chạy không được tính.`) : "";
     $("hwEnvPick").innerHTML = HW_ENVS.map((k) => { const p = LM.PRESETS[k]; return `<button class="env${k === app.hwPick ? " on" : ""}" data-pk="${k}"><span class="ic">${p.icon}</span><span>${T(p.zh, p.vi)}</span></button>`; }).join("");
     document.querySelectorAll("[data-pk]").forEach((b) => b.onclick = () => { app.hwPick = b.dataset.pk; document.querySelectorAll("[data-pk]").forEach((x) => x.classList.toggle("on", x === b)); });
     $("hwId").style.display = "flex"; setTimeout(() => $("hwIdIn").focus(), 50);
