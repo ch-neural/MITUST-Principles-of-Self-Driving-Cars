@@ -87,7 +87,7 @@
   #hwEnvBtn{padding:4px 10px;font-size:13px;border:1px solid var(--amber);color:var(--amber);background:transparent;border-radius:8px}
   .hwSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
   .hwSteps div{background:#0f2036;border-radius:8px;padding:6px;text-align:center;font-size:13px;line-height:1.3}
-  .hwSteps div.cur{outline:2px solid var(--amber)} .hwSteps div.ok{color:var(--green)} .hwSteps div.lock{opacity:.45}
+  .hwSteps div.cur{outline:2px solid var(--amber)} .hwSteps div.ok{color:var(--green)} .hwSteps div.lock{opacity:.45} .hwSteps div[data-i]{cursor:pointer;text-decoration:underline dotted} .hwSteps div[data-i]:hover{filter:brightness(1.25)}
   /* 12/08 使用者：「實驗室和作業，請分別用不同風格來設計，避免混淆」。
      實驗室＝深藍＋青綠（🔬 標題）；作業＝深紫＋粉紅（標題列整條粉紫色、主要按鈕粉紅、分頁標題也換）。 */
   .hwOnly{display:none} body.hw .hwOnly{display:inline} body.hw .labOnly{display:none!important}
@@ -574,7 +574,7 @@
     h += row("咖啡剩下", "Cà phê còn", (c) => Math.round(c.cup) + "%");
     h += `</table></div><div class="note">${T("「跑穩後還差」＝目標和坡度都不變、車速穩定以後，平均還差多少，也就是穩態誤差（正的＝慢了，負的＝快了）。空白＝這條路沒有這種路段。表格最多顯示最近三趟；換環境會重新開始。", "«Lệch khi đã chạy ổn định» = khi mục tiêu và độ dốc không đổi, tốc độ đã ổn định, trung bình còn lệch bao nhiêu, tức là sai số xác lập (dương = chậm hơn, âm = nhanh hơn). Trống = đường này không có đoạn như vậy. Bảng hiện tối đa ba lần gần nhất; đổi môi trường sẽ bắt đầu lại.")}</div>`;
     h += `<b style="display:block;margin-top:10px">${T("為什麼會這樣？", "Vì sao lại như vậy?")}</b><ul class="diag">${diagnose(r, prev).map((x) => `<li>${x}</li>`).join("")}</ul>`;
-    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = "";
+    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = ""; $("rClose2").style.display = "";
   }
   function diagnose(r, prev) {
     const out = [], f = (x) => (Math.abs(x) < 0.05 ? 0 : +x).toFixed(1), up = r.st.up, fl = r.st.flat;
@@ -1002,7 +1002,7 @@
     if (q.has("hwauto")) {  // 檢查用：用指定學號自動跑完三趟、打開分析
       hwStart(q.get("hwauto"), q.get("hwenv") || "slide"); const stop = +(q.get("hwstop") || 3);
       for (let i = 0; i < stop; i++) { while (hwNeed()) hwToggle(hwNeed()); newRun(); while (!app.sim.state.done) tick(); updatePanel(); app.result = buildResult(); hwOnRunDone(); }
-      if (stop < 3) { $("result").style.display = "none"; hwRender(); }
+      if (stop < 3) { if (!q.has("hwkeep")) $("result").style.display = "none"; hwRender(); }
     }
     if (q.has("tab")) setTab(q.get("tab")); if (q.has("envopen")) document.body.classList.add("envOpen");  // 檢查用
     if (q.has("snap") && app.sim) { const T = +q.get("snap"); while (app.sim.state.t < T && !app.sim.state.done) tick(); updatePanel(); drawAll(); explain(true); stepButtons(); if (app.coachT <= 0 && q.has("coach")) $("coach").style.display = "block";
@@ -1061,7 +1061,10 @@
     const env = LM.PRESETS[hw.env];
     $("hwWho").textContent = T(`學號 ${hw.id}・情境：${env.zh}`, `MSSV ${hw.id} · Tình huống: ${env.vi}`);
     const names = [T("① 只開 P", "① Chỉ bật P"), T("② 再開 I", "② Bật thêm I"), T("③ 再開 D", "③ Bật thêm D"), T("④ 分析", "④ Phân tích")];
-    $("hwSteps").innerHTML = names.map((n, i) => `<div class="${i < hw.step ? "ok" : (i === hw.step ? "cur" : "lock")}">${n}<br>${i < hw.step ? "✔" : (i === hw.step ? "▶" : "🔒")}</div>`).join("");
+    // 12/09 使用者：作業中要看得到 P、I 那幾趟的結果 → 做完的步驟可以按，按了看那一趟（④ 做完時看分析）
+    const done = (i) => (i < 3 ? i < hw.step : hw.step >= 3);
+    $("hwSteps").innerHTML = names.map((n, i) => `<div class="${done(i) ? "ok" : (i === hw.step ? "cur" : "lock")}"${done(i) ? ` data-i="${i}" role="button" title="${T("看結果", "Xem kết quả")}"` : ""}>${n}<br>${done(i) ? T("✔ 看結果", "✔ Xem") : (i === hw.step ? "▶" : "🔒")}</div>`).join("");
+    $("hwSteps").querySelectorAll("[data-i]").forEach((el) => { el.onclick = () => (+el.dataset.i === 3 ? hwAnalysis() : hwStepCard(+el.dataset.i)); });
     const tips = [
       [`只開 P。可以拉 P 的旋鈕，也可以用建議值 ${app.P}。按「開車」，跑到終點。`, `Chỉ bật P. Có thể kéo núm P hoặc dùng giá trị gợi ý ${app.P}. Bấm «Chạy», chạy tới đích.`],
       [`P 保持不變，按「打開 I」（或設定裡閃動的 I 鍵），再按「開車」，跑到終點。I 的份量可以調。`, `Giữ nguyên P, bấm «Bật I» (hoặc nút I đang nhấp nháy trong Cài đặt), rồi bấm «Chạy», chạy tới đích. Có thể chỉnh mức I.`],
@@ -1095,18 +1098,19 @@
     hw.runs[hw.step] = { g: { P: app.on.P ? app.P : 0, I: app.on.I ? app.I : 0, D: app.on.D ? app.D : 0 }, res: r };
     hw.step++; if (hw.step === 3) hw.done = Date.now();
     hwSave(); setMsg(["", "hw1", "hw2", "hw3"][hw.step]); hwApplyStep();
-    if (hw.step === 3) hwAnalysis();
+    if (hw.step === 3) hwAnalysis(); else hwStepCard(hw.step - 1);
   }
   function hwSummary(runs) {
-    const [a, b, c] = runs.map((x) => x.res), f = r1, out = [];
+    const [a, b, c] = runs.map((x) => x.res), f = r1, out = [], n = runs.length;
     const dz = (x) => (x > 0 ? `慢 ${f(x)} 公里` : `快 ${f(-x)} 公里`), dv = (x) => (x > 0 ? `chậm ${f(x)} km/h` : `nhanh ${f(-x)} km/h`);
     const acc = (r) => (r.se !== null ? r.se : r.track);
     const partsZ = [a.st.flat !== null ? `平路${dz(a.st.flat)}` : null, a.st.up !== null ? `上坡${dz(a.st.up)}` : null].filter(Boolean).join("、") || `平均差 ${f(a.track)} 公里`;
     const partsV = [a.st.flat !== null ? `đường bằng ${dv(a.st.flat)}` : null, a.st.up !== null ? `lên dốc ${dv(a.st.up)}` : null].filter(Boolean).join(", ") || `lệch trung bình ${f(a.track)} km/h`;
     out.push(T(`<b>P（看現在差多少）</b>：只開 P（份量 ${runs[0].g.P}），跑穩後${partsZ}。P 要「有差」才會推，所以一定停在差一點的地方，這叫穩態誤差。${a.osc >= 4 ? `P 太大還會一直晃（晃了 ${a.osc} 次）。` : ""}`,
       `<b>P (nhìn lệch hiện tại)</b>: chỉ bật P (mức ${runs[0].g.P}), khi đã ổn định ${partsV}. P phải «có lệch» mới đẩy nên luôn dừng ở chỗ lệch một chút, gọi là sai số xác lập.${a.osc >= 4 ? ` P quá lớn còn lắc liên tục (lắc ${a.osc} lần).` : ""}`));
-    out.push(T(`<b>I（把差存起來）</b>：加上 I（份量 ${runs[1].g.I}），跑穩後的差 ${f(acc(a))} → ${f(acc(b))} 公里。I 把差存起來，差是 0 也繼續推，補掉了穩態誤差。代價是衝過頭 ${f(a.over)} → ${f(b.over)} 公里、晃 ${a.osc} → ${b.osc} 次。`,
+    if (n >= 2) out.push(T(`<b>I（把差存起來）</b>：加上 I（份量 ${runs[1].g.I}），跑穩後的差 ${f(acc(a))} → ${f(acc(b))} 公里。I 把差存起來，差是 0 也繼續推，補掉了穩態誤差。代價是衝過頭 ${f(a.over)} → ${f(b.over)} 公里、晃 ${a.osc} → ${b.osc} 次。`,
       `<b>I (cộng dồn lệch)</b>: thêm I (mức ${runs[1].g.I}), lệch khi ổn định ${f(acc(a))} → ${f(acc(b))} km/h. I cộng dồn phần lệch, lệch bằng 0 vẫn tiếp tục đẩy, bù được sai số xác lập. Đổi lại vượt quá ${f(a.over)} → ${f(b.over)} km/h, lắc ${a.osc} → ${b.osc} lần.`));
+    if (n < 3) return out;   // 還沒做完三趟（作業中途看單趟結果）：只說已經做過的部分
     const bigD = runs[2].g.D >= 2, better = c.over < b.over - 0.15 || c.osc < b.osc;
     out.push(T(`<b>D（看差變多快）</b>：加上 D（份量 ${runs[2].g.D}），衝過頭 ${f(b.over)} → ${f(c.over)} 公里、晃 ${b.osc} → ${c.osc} 次。${better ? "D 看到差距縮得快，快到時先往回扣，所以比較不會衝過頭。" : (bigD ? "D 太大，反而一下推一下拉，沒有變好。可以試試小一點的 D。" : "這次 D 的幫助不明顯，可以試試大一點的 D。")}`,
       `<b>D (nhìn lệch đổi nhanh)</b>: thêm D (mức ${runs[2].g.D}), vượt quá ${f(b.over)} → ${f(c.over)} km/h, lắc ${b.osc} → ${c.osc} lần. ${better ? "D thấy lệch giảm nhanh, sắp tới thì kéo lại trước nên ít vượt quá hơn." : (bigD ? "D quá lớn, lúc đẩy lúc kéo nên không tốt hơn. Thử D nhỏ hơn." : "Lần này D giúp chưa rõ, thử D lớn hơn.")}`));
@@ -1129,6 +1133,20 @@
     h += row("咖啡剩下", "Cà phê còn", (c) => Math.round(c.cup) + "%");
     return h + "</table></div>";
   }
+  function hwStepCard(i) {  // 作業中途：看第 i 趟（含之前幾趟）的結果；看完按「繼續」關掉
+    const hw = app.hw; if (!hw || !hw.runs[i]) return;
+    const heads = [T("① 只開 P", "① Chỉ P"), T("② P＋I", "② P+I"), T("③ P＋I＋D", "③ P+I+D")];
+    const runs = hw.runs.slice(0, i + 1), env = LM.PRESETS[hw.env];
+    const next = [T("下一步：P 保持不變，打開 I，再按「開車」。", "Bước tiếp: giữ nguyên P, bật I rồi bấm «Chạy»."),
+                  T("下一步：打開 D，再按「開車」。", "Bước tiếp: bật D rồi bấm «Chạy»."), ""][Math.min(hw.step, 3) - 1] || "";
+    let h = `<div class="cfg">${T("學號", "MSSV")} ${hw.id}・${T(env.zh, env.vi)}・${T(`第 ${i + 1} 趟的結果`, `Kết quả lần ${i + 1}`)}</div>`;
+    h += hwTable(runs, heads.slice(0, i + 1));
+    h += `<b style="display:block;margin-top:10px">${T("這幾趟看到什麼？", "Thấy được gì qua các lần này?")}</b><ul class="diag">${hwSummary(runs).map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    h += `<div class="note">${T("之後要再看，按上面作業進度裡打勾的那一格。", "Muốn xem lại, bấm ô đã đánh dấu trong tiến độ bài tập ở trên.")}${i === hw.step - 1 && next ? "<br>" + next : ""}</div>`;
+    h += `<div class="row" style="margin:8px 0 0"><button id="hwCardOk" class="go">${T("繼續 ▶", "Tiếp tục ▶")}</button></div>`;
+    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = "none"; $("rClose2").style.display = "none";   // 只留「繼續」一個鍵
+    $("hwCardOk").onclick = () => { $("result").style.display = "none"; };
+  }
   function hwAnalysis() {
     const hw = app.hw; if (!hw || hw.runs.length < 3) return;
     const heads = [T("① 只開 P", "① Chỉ P"), T("② P＋I", "② P+I"), T("③ P＋I＋D", "③ P+I+D")];
@@ -1143,7 +1161,7 @@
       <tr><td>${T("完成時間", "Hoàn thành")}</td><td>${ts}</td></tr></table>
       <div style="margin-top:6px">${T("驗證碼", "Mã xác nhận")}　<span class="code">${code}</span></div>
       <div class="row" style="margin:8px 0 0"><button id="hwCopy">${T("複製文字", "Sao chép")}</button></div></div>`;
-    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = "none";
+    $("rBody").innerHTML = h; $("result").style.display = "flex"; $("rAgain").style.display = "none"; $("rClose2").style.display = "";
     $("hwCopy").onclick = () => {
       const txt = `${T("第14週 控制實驗室 課後作業", "Tuần 14 Bài tập phòng thí nghiệm điều khiển")}\n${T("學號", "MSSV")} ${hw.id}｜${T(env.zh, env.vi)}\n` + hw.runs.map((x, i) => `${heads[i]}: P ${x.g.P} I ${x.g.I} D ${x.g.D} | ${T("差", "lệch")} ${r1(x.res.se !== null ? x.res.se : x.res.track)} ${T("衝過頭", "vượt")} ${r1(x.res.over)} ${T("晃", "lắc")} ${x.res.osc}`).join("\n") + `\n${T("完成時間", "Hoàn thành")} ${ts}\n${T("驗證碼", "Mã xác nhận")} ${code}`;
       try { navigator.clipboard.writeText(txt).then(() => toast(T("已複製", "Đã sao chép")), () => toast(T("請改用截圖", "Hãy chụp màn hình"))); } catch (e) { toast(T("請改用截圖", "Hãy chụp màn hình")); }
