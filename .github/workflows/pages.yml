@@ -43,6 +43,9 @@ on:
       - '第十四週(12-10)/自動駕駛原理_第十四週_課程講義.pdf'
       - '第十四週(12-10)/Nguyen_ly_xe_tu_lai_Tuan_14_Tai_lieu_hoc_tap.pdf'
       - '第十四週(12-10)/第十四週_PID駕駛挑戰.html'
+      - '第十五週(12-17)/自動駕駛原理_第十五週_課程講義.pdf'
+      - '第十五週(12-17)/Nguyen_ly_xe_tu_lai_Tuan_15_Tai_lieu_hoc_tap.pdf'
+      - '第十五週(12-17)/第十五週_AI駕訓班.html'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -106,6 +109,9 @@ jobs:
             第十四週(12-10)/自動駕駛原理_第十四週_課程講義.pdf
             第十四週(12-10)/Nguyen_ly_xe_tu_lai_Tuan_14_Tai_lieu_hoc_tap.pdf
             第十四週(12-10)/第十四週_PID駕駛挑戰.html
+            第十五週(12-17)/自動駕駛原理_第十五週_課程講義.pdf
+            第十五週(12-17)/Nguyen_ly_xe_tu_lai_Tuan_15_Tai_lieu_hoc_tap.pdf
+            第十五週(12-17)/第十五週_AI駕訓班.html
           sparse-checkout-cone-mode: false
 
       - name: Configure GitHub Pages
@@ -114,7 +120,7 @@ jobs:
       - name: Prepare the public student pages
         shell: bash
         run: |
-          mkdir -p _site/week2/levels _site/week3/lab _site/week3/answers _site/week4/sim _site/week5/spec _site/week5/hw _site/week6/spec _site/week6/hw _site/week7/nusc _site/week7/hw _site/week8/label _site/week8/review _site/week9/exam _site/week10/hw _site/week10/fish _site/week12/gps _site/week12/kalman _site/week12/pose _site/week13/plan _site/week13/drive _site/week14 _site/week14/pid
+          mkdir -p _site/week2/levels _site/week3/lab _site/week3/answers _site/week4/sim _site/week5/spec _site/week5/hw _site/week6/spec _site/week6/hw _site/week7/nusc _site/week7/hw _site/week8/label _site/week8/review _site/week9/exam _site/week10/hw _site/week10/fish _site/week12/gps _site/week12/kalman _site/week12/pose _site/week13/plan _site/week13/drive _site/week14 _site/week14/pid _site/week15 _site/week15/ai
           cp -- '第二週(09-17)/第1節_分級練習_30題隨機抽題.html' _site/index.html
           cp -- '第二週(09-17)/第1節_分級練習_30題隨機抽題.html' _site/week2/levels/index.html
           cp -- '第三週(09-24)/第三週_感測器實驗室.html' _site/week3/lab/index.html
@@ -172,6 +178,10 @@ jobs:
           cp -- '第十四週(12-10)/Nguyen_ly_xe_tu_lai_Tuan_14_Tai_lieu_hoc_tap.pdf' _site/week14/note-vi.pdf
           # 第十四週：PID 駕駛挑戰（雛形，第 2 關）
           cp -- '第十四週(12-10)/第十四週_PID駕駛挑戰.html' _site/week14/pid/index.html
+          # 第十五週：學生講義（中文／越南文 PDF）、AI 駕訓班
+          cp -- '第十五週(12-17)/自動駕駛原理_第十五週_課程講義.pdf' _site/week15/note-zh.pdf
+          cp -- '第十五週(12-17)/Nguyen_ly_xe_tu_lai_Tuan_15_Tai_lieu_hoc_tap.pdf' _site/week15/note-vi.pdf
+          cp -- '第十五週(12-17)/第十五週_AI駕訓班.html' _site/week15/ai/index.html
 
       - name: Upload the website
         uses: actions/upload-pages-artifact@v4

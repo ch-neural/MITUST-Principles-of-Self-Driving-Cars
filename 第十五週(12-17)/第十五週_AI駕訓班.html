@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 駕訓班：教一個小 AI 開車</title>
+<style>
+  :root{ --bg:#14171c; --panel:#1f242c; --panel2:#272e38; --ink:#f3f1ea; --mute:#a9b0ba; --line:#39424f;
+    --orange:#ff8a3d; --yellow:#ffd23f; --green:#3ecf8e; --red:#ff5d5d; --blue:#62b6ff; --violet:#b892ff; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;}
+  body{-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:980px;margin:0 auto;padding:10px 14px 30px}
+  body.L-zh .vi{display:none} body.L-vi .zh{display:none}
+  .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .top h1{flex:1;font-size:20px;margin:2px 0;min-width:180px}
+  .tag{display:inline-block;font-size:11.5px;background:var(--panel2);border-radius:6px;padding:1px 7px;margin-left:6px;color:var(--yellow);vertical-align:middle;font-weight:600}
+  button{font:inherit;border:0;border-radius:10px;padding:9px 13px;background:var(--panel2);color:var(--ink);cursor:pointer;font-weight:700;touch-action:manipulation}
+  button:disabled{opacity:.38;cursor:default}
+  button.pri{background:var(--orange);color:#1b1206}
+  button.go{background:var(--green);color:#06210f}
+  button.ghost{background:transparent;border:1px solid var(--line)}
+  #langBtn{background:var(--blue);color:#061a2c}
+  .note{color:var(--mute);font-size:12.5px;line-height:1.45}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+  .steps div{background:var(--panel2);border-radius:10px;padding:6px 4px;text-align:center;font-size:12.5px;line-height:1.3;color:var(--mute)}
+  .steps div.cur{outline:2px solid var(--orange);color:var(--ink)}
+  .steps div.ok{background:#1f3b2e;color:var(--green);cursor:pointer;text-decoration:underline dotted}
+  .stage{position:relative}
+  canvas#cv{width:100%;height:auto;display:block;border-radius:14px;background:#2b4a2f;touch-action:none}
+  .flash{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:rgba(255,93,93,.92);color:#fff;font-weight:800;padding:8px 14px;border-radius:12px;font-size:18px;display:none;white-space:nowrap}
+  .mind{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;align-items:center}
+  .mind canvas{width:100%;height:auto;display:block;background:var(--panel2);border-radius:10px}
+  .bar{position:relative;height:22px;background:var(--panel2);border-radius:11px;overflow:hidden;margin:4px 0}
+  .bar .mid{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--mute)}
+  .bar .fill{position:absolute;top:0;bottom:0;background:var(--orange)}
+  .say{font-size:14px;line-height:1.45;margin-top:4px}
+  .wheel{margin:10px 0;user-select:none;-webkit-user-select:none}
+  .wtrack{position:relative;height:66px;background:#3a4452;border-radius:33px;touch-action:none;cursor:pointer}
+  .wmid{position:absolute;left:50%;top:10px;bottom:10px;width:2px;background:var(--mute)}
+  .wknob{position:absolute;top:7px;width:52px;height:52px;border-radius:50%;background:var(--orange);left:calc(50% - 26px);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .wlab{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-top:4px;text-align:center}
+  .stat{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px}
+  .stat b{color:var(--yellow)}
+  .acts button{flex:1 1 auto}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:18px 10px;overflow:auto;z-index:20}
+  .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:620px;width:100%;padding:14px 16px}
+  .modal h2{font-size:18px;margin:2px 0 8px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:center}
+  th{color:var(--mute);font-weight:600}
+  .code{font-family:Menlo,Consolas,monospace;font-size:24px;letter-spacing:3px;color:var(--yellow);font-weight:800}
+  .ok{color:var(--green)} .bad{color:var(--red)}
+  input{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0f1216;color:var(--ink);width:150px}
+  .tiny{width:70px}
+  ul{margin:6px 0 6px 18px;padding:0} li{margin:3px 0;line-height:1.45}
+  .speed button{padding:6px 10px;font-size:13px}
+  .speed button.sel{background:var(--blue);color:#061a2c}
+  @media (max-width:420px){ table{font-size:12px} th,td{padding:5px 2px} .modal .box{padding:12px 10px} }
+  @media (max-width:560px){ .mind{grid-template-columns:1fr} .top h1{font-size:18px} .steps div{font-size:11.5px} }
+</style>
+</head>
+<body class="L-zh">
+<div class="wrap">
+  <div class="top">
+    <h1><span class="zh">AI 駕訓班</span><span class="vi">Trường lái AI</span><span class="tag"><span class="zh">示意，比真的端到端小很多</span><span class="vi">Mô phỏng, nhỏ hơn đầu-cuối thật rất nhiều</span></span></h1>
+    <button id="hwBtn" class="ghost"><span class="zh">📝 課後作業</span><span class="vi">📝 Bài tập</span></button>
+    <button id="langBtn">Tiếng Việt</button>
+  </div>
+  <div class="note" id="intro"><span class="zh">先看模範駕駛開，按「訓練」讓小 AI 照著學，再讓它自己開。它看的是車頭前面 7 條射線量到路邊有多遠。</span><span class="vi">Xem người lái mẫu chạy, bấm «Huấn luyện» để AI nhỏ học theo, rồi cho nó tự lái. Nó nhìn 7 tia phía trước đầu xe, đo khoảng cách tới mép đường.</span></div>
+
+  <div id="hwBar" style="display:none">
+    <div class="row" style="margin:6px 0 0"><span id="hwWho" class="note"></span><button id="hwExit" class="ghost" style="padding:5px 10px;font-size:12.5px"><span class="zh">離開作業</span><span class="vi">Thoát bài tập</span></button></div>
+    <div class="steps" id="hwSteps"></div>
+  </div>
+
+  <div class="row" id="freeBar">
+    <span class="note"><span class="zh">路：</span><span class="vi">Đường:</span></span>
+    <button id="trP" class="ghost"></button><button id="trE" class="ghost"></button>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="960" height="560"></canvas>
+    <div class="flash" id="flash"></div>
+  </div>
+
+  <div class="card">
+    <div class="stat" id="stat"></div>
+    <div class="note" id="tip" style="margin-top:6px"></div>
+  </div>
+
+  <div class="row acts" id="acts"></div>
+
+  <div class="wheel" id="drive">
+    <div class="wtrack" id="wheel"><div class="wmid"></div><div class="wknob" id="wknob"></div></div>
+    <div class="wlab"><span>◀ <span class="zh">左</span><span class="vi">Trái</span></span><span><span class="zh">方向盤：手指放哪裡就轉多少，放開回正</span><span class="vi">Vô lăng: ngón tay ở đâu quay bấy nhiêu, thả ra về giữa</span></span><span><span class="zh">右</span><span class="vi">Phải</span> ▶</span></div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:4px"><span class="zh">AI 在想什麼</span><span class="vi">AI đang nghĩ gì</span></div>
+    <div class="mind">
+      <canvas id="netCv" width="520" height="250"></canvas>
+      <div>
+        <div class="note"><span class="zh">方向盤（AI 要轉多少）</span><span class="vi">Vô lăng (AI muốn quay bao nhiêu)</span></div>
+        <div class="bar"><div class="fill" id="steerFill"></div><div class="mid"></div></div>
+        <div class="note" style="display:flex;justify-content:space-between"><span>◀ <span class="zh">左</span><span class="vi">trái</span></span><span><span class="zh">右</span><span class="vi">phải</span> ▶</span></div>
+        <div class="say" id="say"></div>
+        <canvas id="lossCv" width="520" height="150" style="margin-top:8px"></canvas>
+        <div class="note"><span class="zh">訓練：AI 的答案跟示範差多少（愈低愈像）</span><span class="vi">Huấn luyện: AI khác bài mẫu bao nhiêu (càng thấp càng giống)</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row speed" id="speedRow">
+    <span class="note"><span class="zh">播放速度</span><span class="vi">Tốc độ phát</span></span>
+    <button data-sp="1">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button>
+  </div>
+  <div class="note"><span class="zh">電腦可以用滑鼠拖方向盤，或按鍵盤的 ← →。這個網頁的網路很小（7 個輸入、12 個神經元、1 個輸出），真的端到端網路大上百萬倍。</span><span class="vi">Trên máy tính có thể kéo vô lăng bằng chuột, hoặc bấm phím ← →. Mạng ở đây rất nhỏ (7 đầu vào, 12 nơ-ron, 1 đầu ra); mạng đầu-cuối thật lớn hơn hàng triệu lần.</span></div>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+
+<script>// AI 駕訓班：模型（純計算，Node 與瀏覽器共用）
+// 路（封閉環線）、射線、車（運動學自行車模型、車速固定、只管方向盤）、小神經網路、模範駕駛、模擬同學、驗證碼。
+// 設計：src/docs/2026-12-10-week15-design.md §6；測試：test_model.js（含 §6.4 風險檢查）。
+(function (root) {
+  "use strict";
+  const D2R = Math.PI / 180;
+
+  // ── 參數（以 test_model.js 的風險檢查為準來調）
+  const CFG = {
+    ray: { n: 7, len: 25, spreadDeg: 90 },          // 照第 3、4 週瀏覽器模擬器的預設
+    car: { v: 8, wheelbase: 2.7, maxSteerDeg: 30, steerRate: 3, dt: 0.05 },
+    track: { halfW: 3.5 },
+    net: { hidden: 12, epochs: 60, lr: 0.05, batch: 16, mirror: true, l2: 0, init: 1.5 },
+    sampleHz: 10,
+    minSamples1: 300,
+    minRescues: 8,        // 12/10：按鈕改滑桿後，8 次比 5 次穩（模擬同學 ② 13–19/20 跑完）
+    rescueMaxSec: 8,
+    calm: { lat: 0.4, hdDeg: 4, sec: 1 },   // 「救回來了」：離中線 0.4 公尺內、車頭歪 4° 內，維持 1 秒
+    scatter: { latMin: 0.4, latMax: 0.8, hdMin: 10, hdMax: 25 },   // 「把車放歪」：偏離中線佔半寬的比例、車頭歪幾度
+    pushes: [0.2, 0.5, 0.8],   // AI 開的時候在一圈的第幾成被推一下（左、右、左）
+    push: { lat: 0.4, hdDeg: 25 },  // 推開半寬的 4 成、車頭往同一邊歪 25°
+    studentLag: 6,        // 測試用的模擬同學慢幾步（每步 0.05 秒）
+    studentNoise: 0.3,    // 測試用的模擬同學手抖多少
+    steerHand: 4,         // 同學用滑桿時，方向盤每秒最多轉多少（−1 到 1 算 2）；網頁用同一個數
+    aiDelay: 0,           // AI 的反應延遲（秒）
+    aiLaps: 1,            // AI 要連續開幾圈才算「跑完」
+  };
+
+  // ── 隨機數（mulberry32）與學號種子（FNV-1a）
+  function makeRNG(seed) {
+    let a = (seed >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0; let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+  const normId = (id) => String(id == null ? "" : id).trim().toUpperCase();
+  function seedFromId(id) { return fnv(normId(id)) || 1; }
+  function gauss(rng) { let u = 0, v = 0; while (u === 0) u = rng(); while (v === 0) v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // ── 路：極座標封閉曲線 r(θ) = R0 + Σ a·sin(kθ + φ)，逆時針；中線每 0.5 m 一點
+  const TRACKS = {
+    practice: { zh: "練習路", vi: "Đường tập", segs: [["S", 120], ["L", 25, 90], ["S", 50], ["L", 25, 90], ["S", 120], ["L", 25, 90], ["S", 50], ["L", 25, 90]] },
+    exam: { zh: "考試路", vi: "Đường thi", R0: 72, terms: [[7, 3, 0.7], [4, 4, 2.0]], halfW: 2.5 },   // 比練習路窄、彎的樣子也不同
+  };
+  function buildTrack(spec) {
+    const halfW = spec.halfW || CFG.track.halfW;
+    const raw = [];
+    if (spec.segs) {
+      // 直線與圓弧拼起來：["S", 長度] 直線；["L"|"R", 半徑, 角度] 左彎／右彎
+      let x = 0, y = 0, h = 0; raw.push([x, y]);
+      for (const g of spec.segs) {
+        if (g[0] === "S") { const n = Math.max(1, Math.round(g[1] / 0.25)); for (let i = 0; i < n; i++) { x += Math.cos(h) * g[1] / n; y += Math.sin(h) * g[1] / n; raw.push([x, y]); } }
+        else { const r = g[1], a = g[2] * D2R * (g[0] === "L" ? 1 : -1), n = Math.max(2, Math.round(Math.abs(a) * r / 0.25)); for (let i = 0; i < n; i++) { const dh = a / n; x += Math.cos(h + dh / 2) * Math.abs(dh) * r; y += Math.sin(h + dh / 2) * Math.abs(dh) * r; h += dh; raw.push([x, y]); } }
+      }
+    } else {
+      for (let i = 0; i <= 4000; i++) {
+        const th = (i / 4000) * 2 * Math.PI; let r = spec.R0;
+        for (const [a, k, ph] of spec.terms) r += a * Math.sin(k * th + ph);
+        raw.push([r * Math.cos(th), r * Math.sin(th)]);
+      }
+    }
+    const N = raw.length - 1;
+    const cum = [0];
+    for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+    const len = cum[N], STEP = 0.5, M = Math.round(len / STEP), ds = len / M;
+    const xs = new Float64Array(M + 1), ys = new Float64Array(M + 1);
+    for (let j = 0, i = 0; j <= M; j++) {
+      const s = j * ds; while (i < N - 1 && cum[i + 1] < s) i++;
+      const f = (s - cum[i]) / (cum[i + 1] - cum[i] || 1);
+      xs[j] = raw[i][0] + f * (raw[i + 1][0] - raw[i][0]); ys[j] = raw[i][1] + f * (raw[i + 1][1] - raw[i][1]);
+    }
+    xs[M] = xs[0]; ys[M] = ys[0];
+    const wrapS = (s) => ((s % len) + len) % len;
+    const hdAt = (j) => { const a = (j - 1 + M) % M, b = (j + 1) % M; return Math.atan2(ys[b] - ys[a], xs[b] - xs[a]); };
+    function sample(s) {
+      const u = wrapS(s) / ds, j = Math.floor(u) % M, f = u - Math.floor(u), k = j + 1;
+      const h0 = hdAt(j); let dh = hdAt(k % M) - h0; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      return { x: xs[j] + f * (xs[k] - xs[j]), y: ys[j] + f * (ys[k] - ys[j]), hd: h0 + f * dh, s: wrapS(s) };
+    }
+    // 最近點：從提示的位置往距離變小的方向爬（環線局部是凸的）；沒有提示就全域找
+    function segProj(j, x, y) {
+      const k = j + 1, ax = xs[j], ay = ys[j], bx = xs[k] - ax, by = ys[k] - ay, L2 = bx * bx + by * by || 1e-9;
+      let f = ((x - ax) * bx + (y - ay) * by) / L2; f = f < 0 ? 0 : f > 1 ? 1 : f;
+      const px = ax + f * bx, py = ay + f * by, dx = x - px, dy = y - py;
+      return { d2: dx * dx + dy * dy, s: (j + f) * ds, lat: (bx * dy - by * dx) / Math.sqrt(L2) };
+    }
+    function locate(x, y, sHint) {
+      let j;
+      if (sHint == null || !Number.isFinite(sHint)) {
+        let best = Infinity; j = 0;
+        for (let i = 0; i < M; i += 4) { const dx = x - xs[i], dy = y - ys[i], d = dx * dx + dy * dy; if (d < best) { best = d; j = i; } }
+      } else j = Math.floor(wrapS(sHint) / ds) % M;
+      let cur = segProj(j, x, y);
+      for (let it = 0; it < 400; it++) {
+        const jn = (j + 1) % M, jp = (j - 1 + M) % M, a = segProj(jn, x, y), b = segProj(jp, x, y);
+        if (a.d2 < cur.d2 - 1e-12) { j = jn; cur = a; } else if (b.d2 < cur.d2 - 1e-12) { j = jp; cur = b; } else break;
+      }
+      return { s: cur.s, lat: cur.lat };
+    }
+    // 最平直的地方（測試射線對稱用）
+    let straightS = 0, bestK = Infinity;
+    for (let j = 0; j < M; j += 2) { let dh = hdAt((j + 4) % M) - hdAt((j - 4 + M) % M); dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh))); if (dh < bestK) { bestK = dh; straightS = j * ds; } }
+    return { len, halfW, sample, locate, straightS, xs, ys, M, ds, spec };
+  }
+
+  // ── 射線：從車頭往前，左到右排列（index 0 最左），量到路邊的距離（公尺）
+  function castRays(track, pose) {
+    const { n, len, spreadDeg } = CFG.ray, out = new Array(n);
+    const sp = spreadDeg * D2R, s0 = pose.s != null ? pose.s : track.locate(pose.x, pose.y).s;
+    const inside = (d, a) => Math.abs(track.locate(pose.x + d * Math.cos(a), pose.y + d * Math.sin(a), s0 + d).lat) <= track.halfW;
+    for (let i = 0; i < n; i++) {
+      const a = pose.hd + (n === 1 ? 0 : sp / 2 - (i * sp) / (n - 1));
+      let lo = 0, hi = len, hit = false;
+      for (let d = 1; d <= len + 1e-9; d += 1) { if (!inside(d, a)) { hi = d; lo = d - 1; hit = true; break; } }
+      if (!hit) { out[i] = len; continue; }
+      for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (inside(m, a)) lo = m; else hi = m; }
+      out[i] = Math.max(0.01, (lo + hi) / 2);
+    }
+    return out;
+  }
+  const features = (rays) => rays.map((d) => d / CFG.ray.len);
+  const inputSize = () => CFG.ray.n;
+  const sense = (track, pose) => features(castRays(track, pose));   // AI 看到的：每條射線的距離 ÷ 射線長
+
+  // ── 車：速度固定；cmd 是 −1（右）到 1（左）的方向盤目標，方向盤以 steerRate 追過去
+  function makeCar(track, start) {
+    const c = CFG.car, p = track.sample(start.s || 0), lat = start.lat || 0;
+    const st = { x: p.x - Math.sin(p.hd) * lat, y: p.y + Math.cos(p.hd) * lat, hd: p.hd + (start.hdErr || 0), steer: 0, s: p.s, lat, dist: 0, off: false, t: 0 };
+    const loc0 = track.locate(st.x, st.y, st.s); st.s = loc0.s; st.lat = loc0.lat; st.off = Math.abs(st.lat) > track.halfW;
+    return {
+      state: st,
+      step(cmd) {
+        if (!Number.isFinite(cmd)) cmd = 0;
+        cmd = Math.max(-1, Math.min(1, cmd));
+        const dmax = c.steerRate * c.dt; st.steer += Math.max(-dmax, Math.min(dmax, cmd - st.steer));
+        const delta = st.steer * c.maxSteerDeg * D2R;
+        st.x += c.v * Math.cos(st.hd) * c.dt; st.y += c.v * Math.sin(st.hd) * c.dt;
+        st.hd += (c.v / c.wheelbase) * Math.tan(delta) * c.dt;
+        const loc = track.locate(st.x, st.y, st.s);
+        let dS = loc.s - st.s; if (dS > track.len / 2) dS -= track.len; else if (dS < -track.len / 2) dS += track.len;
+        st.dist += dS; st.s = loc.s; st.lat = loc.lat; st.t += c.dt;
+        if (Math.abs(st.lat) > track.halfW) st.off = true;
+      },
+      push(dLat, dHd) {   // 往左（正）推 dLat 公尺、車頭轉 dHd 弧度
+        const p = track.sample(st.s); st.x += -Math.sin(p.hd) * dLat; st.y += Math.cos(p.hd) * dLat; st.hd += dHd;
+        const loc = track.locate(st.x, st.y, st.s); st.lat = loc.lat; if (Math.abs(st.lat) > track.halfW) st.off = true;
+      },
+    };
+  }
+  const isCalm = (track, st) => Math.abs(st.lat) < CFG.calm.lat && Math.abs(hdErrOf(track, st)) < CFG.calm.hdDeg * D2R;   // 救回來了：靠近中線、車頭擺正
+  function hdErrOf(track, st) { const p = track.sample(st.s); return Math.atan2(Math.sin(st.hd - p.hd), Math.cos(st.hd - p.hd)); }
+
+  // ── 模範駕駛：看中線前方 8 公尺的點（pure pursuit），開得很正
+  function ppCmd(track, st, Ld) {
+    const p = track.sample(st.s + Ld), dx = p.x - st.x, dy = p.y - st.y;
+    const alpha = Math.atan2(dy, dx) - st.hd, dist = Math.hypot(dx, dy) || 1;
+    const delta = Math.atan2(2 * CFG.car.wheelbase * Math.sin(alpha), dist);
+    return Math.max(-1, Math.min(1, delta / (CFG.car.maxSteerDeg * D2R)));
+  }
+  function expertCmd(track, car) { return ppCmd(track, car.state, 8); }
+  // 模擬同學（測試用）：照網頁的滑桿開——手指放在「想轉多少」的位置，但慢半拍、手會抖；方向盤每秒最多轉 steerHand（和網頁一樣）
+  function studentCmd(track, car, rng, mem) {
+    mem.q = mem.q || []; mem.h = mem.h || 0;
+    mem.q.push(ppCmd(track, car.state, 8));
+    const lag = mem.lag != null ? mem.lag : CFG.studentLag, want0 = mem.q.length > lag ? mem.q.shift() : mem.q[0];
+    mem.noise = 0.85 * (mem.noise || 0) + 0.15 * gauss(rng) * CFG.studentNoise;
+    const want = Math.max(-1, Math.min(1, want0 + mem.noise)), m = CFG.steerHand * CFG.car.dt;
+    mem.h += Math.max(-m, Math.min(m, want - mem.h));
+    return mem.h;
+  }
+
+  // ── 記錄：每 1/sampleHz 秒記一筆（射線特徵、方向盤）
+  const every = () => Math.max(1, Math.round(1 / (CFG.sampleHz * CFG.car.dt)));
+  function recordLap(track, cmdFn, start, rng, onStep) {
+    rng = rng || makeRNG(1);
+    const car = makeCar(track, start || { s: 0, lat: 0, hdErr: 0 }), X = [], Y = [], mem = {}, k = every();
+    const tMax = (track.len / CFG.car.v) * 1.6;
+    for (let i = 0; !car.state.off && car.state.dist < track.len && car.state.t < tMax; i++) {
+      const cmd = cmdFn(track, car, rng, mem);
+      const rec = i % k === 0;
+      if (rec || onStep) { const f = sense(track, car.state); if (rec) { X.push(f); Y.push(cmd); } if (onStep) onStep(car.state, cmd, rec, f); }
+      car.step(cmd);
+    }
+    return { X, Y, off: car.state.off };
+  }
+  function scatterStart(track, rng) {
+    const sgn = () => (rng() < 0.5 ? -1 : 1);
+    const c = CFG.scatter;
+    return { s: rng() * track.len, lat: sgn() * track.halfW * (c.latMin + (c.latMax - c.latMin) * rng()), hdErr: sgn() * (c.hdMin + (c.hdMax - c.hdMin) * rng()) * D2R };
+  }
+  // 放歪以後救回來：回到中線附近、車頭擺正，維持 1 秒就結束
+  function recordRescue(track, cmdFn, start, maxSec, rng) {
+    rng = rng || makeRNG(1);
+    const car = makeCar(track, start), X = [], Y = [], mem = {}, k = every();
+    let calm = 0;
+    for (let i = 0; !car.state.off && car.state.t < (maxSec || CFG.rescueMaxSec); i++) {
+      const cmd = cmdFn(track, car, rng, mem);
+      if (i % k === 0) { X.push(sense(track, car.state)); Y.push(cmd); }
+      car.step(cmd);
+      calm = isCalm(track, car.state) ? calm + CFG.car.dt : 0;
+      if (calm >= CFG.calm.sec) break;
+    }
+    return { X, Y, off: car.state.off };
+  }
+
+  // ── 小神經網路：輸入 → 一層 tanh 隱藏層 → tanh 輸出（方向盤 −1..1）
+  function makeNet(nIn, rng, hidden) {
+    const H = hidden || CFG.net.hidden, sc = 1 / Math.sqrt(nIn);
+    const W1 = [], b1 = new Array(H).fill(0), W2 = new Array(H), net = { nIn, H, W1, b1, W2, b2: 0 };
+    for (let h = 0; h < H; h++) { W1.push(Array.from({ length: nIn }, () => (rng() * 2 - 1) * sc * CFG.net.init)); W2[h] = (rng() * 2 - 1) / Math.sqrt(H); }
+    return wrapNet(net);
+  }
+  function wrapNet(net) {
+    const { nIn, H, W1, b1, W2 } = net;
+    const fwd = (x) => {
+      const z = new Array(H); let o = net.b2;
+      for (let h = 0; h < H; h++) { let a = b1[h]; const w = W1[h]; for (let i = 0; i < nIn; i++) a += w[i] * (x[i] - 0.5) * 2; z[h] = Math.tanh(a); o += W2[h] * z[h]; }
+      return { z, y: Math.tanh(o) };
+    };
+    return {
+      nIn, H,
+      predict: (x) => fwd(x).y,
+      hiddenOf: (x) => fwd(x).z,
+      weights: () => ({ W1, W2 }),
+      train(X, Y, opt) {
+        opt = opt || {}; const rng = opt.rng || makeRNG(1), loss = [];
+        let Xs = X.slice(), Ys = Y.slice();
+        if (CFG.net.mirror) for (let i = 0; i < X.length; i++) { Xs.push(X[i].slice().reverse()); Ys.push(-Y[i]); }
+        const n = Xs.length; if (n === 0) return { loss };
+        const idx = Array.from({ length: n }, (_, i) => i), lr = CFG.net.lr, B = CFG.net.batch;
+        const mse = () => { let s = 0; for (let i = 0; i < n; i++) { const e = fwd(Xs[i]).y - Ys[i]; s += e * e; } return s / n; };
+        loss.push(mse());
+        for (let ep = 0; ep < CFG.net.epochs; ep++) {
+          for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+          for (let b0 = 0; b0 < n; b0 += B) {
+            const gW1 = W1.map((r) => new Array(nIn).fill(0)), gb1 = new Array(H).fill(0), gW2 = new Array(H).fill(0); let gb2 = 0;
+            const m = Math.min(B, n - b0);
+            for (let q = 0; q < m; q++) {
+              const x = Xs[idx[b0 + q]], { z, y } = fwd(x), dy = (y - Ys[idx[b0 + q]]) * (1 - y * y);
+              gb2 += dy;
+              for (let h = 0; h < H; h++) { gW2[h] += dy * z[h]; const dz = dy * W2[h] * (1 - z[h] * z[h]); gb1[h] += dz; for (let i = 0; i < nIn; i++) gW1[h][i] += dz * (x[i] - 0.5) * 2; }
+            }
+            const k = lr / m, dec = 1 - lr * CFG.net.l2;
+            net.b2 -= k * gb2;
+            for (let h = 0; h < H; h++) { W2[h] = W2[h] * dec - k * gW2[h]; b1[h] -= k * gb1[h]; for (let i = 0; i < nIn; i++) W1[h][i] = W1[h][i] * dec - k * gW1[h][i]; }
+          }
+          const L = mse(); loss.push(L); if (opt.onEpoch) opt.onEpoch(ep, L);
+        }
+        return { loss };
+      },
+      toJSON: () => JSON.parse(JSON.stringify(net)),
+    };
+  }
+  const fromJSON = (o) => wrapNet(JSON.parse(JSON.stringify(o)));
+
+  // 學得像不像：網路在資料上的決定係數 R²（1 是完全一樣，0 是只會猜平均）
+  function fitR2(net, X, Y) {
+    if (!Y.length) return 0; const m = Y.reduce((a, b) => a + b, 0) / Y.length; let se = 0, sv = 0;
+    for (let i = 0; i < Y.length; i++) { const e = net.predict(X[i]) - Y[i]; se += e * e; sv += (Y[i] - m) * (Y[i] - m); }
+    return sv > 0 ? 1 - se / sv : 0;
+  }
+
+  // ── 讓 AI 開：每一步看射線、網路決定方向盤
+  function runAI(track, net, start, maxLaps, onStep) {
+    maxLaps = maxLaps || 1;
+    const car = makeCar(track, start || { s: 0, lat: 0, hdErr: 0 }), goal = track.len * maxLaps;
+    const tMax = (goal / CFG.car.v) * 1.5;
+    const q = [], lag = Math.round((CFG.aiDelay || 0) / CFG.car.dt);   // 看到→算完→送到方向盤要花的時間（第 1 節：遲到等於錯）
+    const pushes = (CFG.pushes || []).map((p, i) => ({ at: p * track.len, dir: i % 2 ? -1 : 1, done: false }));
+    while (!car.state.off && car.state.dist < goal && car.state.t < tMax) {
+      // 路上不會一直完美：在固定的幾個地方「被推一下」（被機車擠、路面不平），模範駕駛示範時沒有被推過
+      for (const p of pushes) if (!p.done && car.state.dist % track.len >= p.at && car.state.dist % track.len < p.at + 20) { p.done = true; car.push(p.dir * CFG.push.lat * track.halfW, p.dir * CFG.push.hdDeg * D2R); if (onStep) onStep(car.state, null, p, null); }
+      const f = sense(track, car.state);
+      q.push(net.predict(f));
+      const cmd = q.length > lag ? q.shift() : 0;
+      if (onStep) onStep(car.state, cmd, null, f);   // 畫面重播用：這一步看到的（射線）、要轉多少（cmd 送出前）
+      car.step(cmd);
+    }
+    const dist = Math.max(0, Math.min(goal, car.state.dist));
+    return { dist, frac: dist / goal, done: !car.state.off && car.state.dist >= goal };
+  }
+
+  // ── 驗證碼：學號＋三步的數字 → 6 碼
+  const ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  function hwCode(id, steps) {
+    const body = normId(id) + "|" + (steps || []).map((s) => (s ? [s.n | 0, Math.round(s.dist), Math.round(s.frac * 100), s.done ? 1 : 0].join(",") : "-")).join("|");
+    let h = fnv("w15ai|" + body);
+    h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h ^= h >>> 16;
+    let out = ""; for (let i = 0; i < 6; i++) { out += ALPH[h & 31]; h >>>= 5; }
+    return out;
+  }
+
+  // ── 風險檢查（設計 §6.4）：① 模範駕駛一圈；② 加模擬同學救回 minRescues 次；③ 考試路
+  function riskCheck(nSeeds, laps) {
+    laps = laps || CFG.aiLaps;
+    const P = buildTrack(TRACKS.practice), E = buildTrack(TRACKS.exam), st0 = { s: 0, lat: 0, hdErr: 0 };
+    const d1 = recordLap(P, expertCmd, st0);
+    let fail1 = 0, sum1 = 0, sum2 = 0, done2 = 0, done3 = 0, sum3 = 0;
+    for (let seed = 1; seed <= nSeeds; seed++) {
+      const n1 = makeNet(inputSize(), makeRNG(seed)); n1.train(d1.X, d1.Y, { rng: makeRNG(seed) });
+      const r1 = runAI(P, n1, st0, laps); if (!r1.done) fail1++; sum1 += r1.frac;
+      const rr = makeRNG(seed * 7919 + 1), X = d1.X.slice(), Y = d1.Y.slice();
+      for (let got = 0, tries = 0; got < CFG.minRescues && tries < 50; tries++) {
+        const r = recordRescue(P, studentCmd, scatterStart(P, rr), CFG.rescueMaxSec, rr);
+        if (r.off) continue; got++; X.push(...r.X); Y.push(...r.Y);
+      }
+      const n2 = makeNet(inputSize(), makeRNG(seed)); n2.train(X, Y, { rng: makeRNG(seed) });
+      const r2 = runAI(P, n2, st0, laps); sum2 += r2.frac; if (r2.done) done2++;
+      const r3 = runAI(E, n2, st0, laps); sum3 += r3.frac; if (r3.done) done3++;
+    }
+    const f = (v) => Math.round((v / nSeeds) * 100) / 100;
+    let r2sum = 0; for (let seed = 1; seed <= 3; seed++) { const k = makeNet(inputSize(), makeRNG(seed)); k.train(d1.X, d1.Y, { rng: makeRNG(seed) }); r2sum += fitR2(k, d1.X, d1.Y); }
+    return { r2: Math.round(r2sum / 3 * 100) / 100, n1: d1.X.length, fail1, mean1: f(sum1), mean2: f(sum2), done2, mean3: f(sum3), done3 };
+  }
+
+  const api = { CFG, TRACKS, fitR2, isCalm, every, inputSize, sense, makeRNG, seedFromId, buildTrack, castRays, features, makeCar, hdErrOf, expertCmd, studentCmd, recordLap, scatterStart, recordRescue, makeNet, fromJSON, runAI, hwCode, riskCheck };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AIModel = api;
+})(this);
+</script>
+<script>// AI 駕訓班：課後作業的狀態（純邏輯，Node 與瀏覽器共用；測試：test_ui_logic.js）
+// 三步：① 模範駕駛示範 → 訓練 → AI 開練習路；② 同學補教（把車放歪、開回中間）→ 再訓練 → AI 開練習路；③ 同一個網路開考試路。
+// 每一步可以重做，繳交卡放最後一次的結果；重做前面的步驟，後面的也要重做（設計 §6.4）。
+// 網路的權重不存：同樣的資料＋同樣的種子（學號）訓練出來一模一樣，要用時重新訓練。
+(function (root) {
+  "use strict";
+  const M = typeof module !== "undefined" && module.exports ? require("./model.js") : root.AIModel;
+  const V = 1;
+  const normId = (id) => String(id == null ? "" : id).trim().toUpperCase();
+  const validId = (id) => /^[A-Z0-9-]{2,20}$/.test(normId(id));
+
+  function newHW(id) {
+    return { v: V, id: normId(id), step: 0, s1: null, s2: null, s3: null, rescues: 0, data2: { X: [], Y: [] }, done: null };
+  }
+  // 補教一次：出界的那一段作廢（不進資料、不算次數）
+  function addRescue(hw, rec) {
+    if (!rec || rec.off || !rec.X || !rec.X.length) return false;
+    hw.data2.X.push(...rec.X); hw.data2.Y.push(...rec.Y); hw.rescues++;
+    return true;
+  }
+  const canTrain2 = (hw) => hw.step >= 1 && hw.rescues >= M.CFG.minRescues;
+  // 第 k 步做完：k 一定要是下一步（或重做中的這一步）
+  function finishStep(hw, k, res) {
+    if (k !== hw.step + 1) throw new Error(`step ${k} 不能在 step ${hw.step} 之後`);
+    const r = { n: res.n | 0, dist: Math.round(res.dist), frac: Math.round(res.frac * 100) / 100, done: !!res.done };
+    hw["s" + k] = r; hw.step = k;
+    if (k === 3) hw.done = Date.now();
+    return r;
+  }
+  function redo(hw, k) {
+    for (let j = k; j <= 3; j++) hw["s" + j] = null;
+    hw.step = k - 1; hw.done = null;
+    if (k <= 2) { hw.rescues = 0; hw.data2 = { X: [], Y: [] }; }
+    return hw;
+  }
+  const code = (hw) => M.hwCode(hw.id, [hw.s1, hw.s2, hw.s3]);
+  const serialize = (hw) => JSON.stringify(hw);
+  function restore(str) {
+    try {
+      const o = JSON.parse(str);
+      if (!o || typeof o !== "object" || Array.isArray(o) || o.v !== V || !validId(o.id)) return null;
+      if (!o.data2 || !Array.isArray(o.data2.X) || !Array.isArray(o.data2.Y) || o.data2.X.length !== o.data2.Y.length) return null;
+      if (![0, 1, 2, 3].includes(o.step)) return null;
+      for (let k = 1; k <= 3; k++) if ((k <= o.step) !== !!o["s" + k]) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+
+  const api = { newHW, addRescue, canTrain2, finishStep, redo, code, serialize, restore, validId, normId };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.HWLogic = api;
+})(this);
+</script>
+<script>// AI 駕訓班：畫面與操作（設計 §6；模型在 model.js、作業狀態在 hwlogic.js）
+(function () {
+  "use strict";
+  const M = window.AIModel, H = window.HWLogic, C = M.CFG;
+  const $ = (id) => document.getElementById(id);
+  const TR = { practice: M.buildTrack(M.TRACKS.practice), exam: M.buildTrack(M.TRACKS.exam) };
+  const ST0 = { s: 0, lat: 0, hdErr: 0 };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+  const q = new URLSearchParams(location.search);
+  const TEST_HOOKS = location.protocol === "file:";   // 檢查用入口（auto、selftest）只在本機開檔時有作用；線上版的同學用不到，也不能拿來產生繳交卡
+
+  const app = {
+    lang: (q.get("lang") || store.get("w15lang")) === "vi" ? "vi" : "zh",
+    mode: "free", track: "practice", speed: 2,
+    data: { X: [], Y: [] }, net: null, netN: 0, loss: [], lossShow: 0,
+    act: null,              // 進行中的動作：{ kind, ... }
+    view: null,             // 畫面上的車：{ x, y, hd, steer, f, cmd, trail }
+    last: null,             // 上一趟 AI 的結果
+    hw: null, hwPhase: 0, hwNet: null, expert: null,
+    keys: { L: false, R: false }, target: 0, drag: false, hcmd: 0,   // target：方向盤滑桿（手指）要的方向盤，−1 右到 1 左
+  };
+  const T = (zh, vi) => (app.lang === "vi" ? vi : zh);
+  const pct = (x) => Math.round(x * 100);
+
+  // ── 畫面上的車：預設停在練習路起點
+  function resetView(track) {
+    const tr = TR[track || app.track], p = tr.sample(0);
+    app.view = { x: p.x, y: p.y, hd: p.hd, steer: 0, cmd: 0, f: M.sense(tr, { x: p.x, y: p.y, hd: p.hd, s: 0 }), trail: [], tr: track || app.track, rec: false, prog: 0 };
+  }
+
+  // ── 繪圖
+  const cv = $("cv"), cx = cv.getContext("2d");
+  const FONT = '"Helvetica Neue",Helvetica,Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  function draw() {
+    const v = app.view, tr = TR[v.tr], W = cv.width, Hh = cv.height, s = 9;
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#2b4a2f"; cx.fillRect(0, 0, W, Hh);
+    cx.save();
+    cx.translate(W / 2, Hh * 0.7); cx.scale(s, -s); cx.rotate(Math.PI / 2 - v.hd); cx.translate(-v.x, -v.y);
+    const path = () => { cx.beginPath(); cx.moveTo(tr.xs[0], tr.ys[0]); for (let i = 1; i <= tr.M; i++) cx.lineTo(tr.xs[i], tr.ys[i]); cx.closePath(); };
+    cx.lineJoin = "round";
+    path(); cx.strokeStyle = "#f3f1ea"; cx.lineWidth = 2 * tr.halfW + 0.5; cx.stroke();
+    path(); cx.strokeStyle = "#4b5059"; cx.lineWidth = 2 * tr.halfW - 0.1; cx.stroke();
+    path(); cx.setLineDash([3, 4]); cx.strokeStyle = "rgba(255,210,63,.75)"; cx.lineWidth = 0.18; cx.stroke(); cx.setLineDash([]);
+    if (v.trail.length > 1) { cx.beginPath(); cx.moveTo(v.trail[0][0], v.trail[0][1]); for (const p of v.trail) cx.lineTo(p[0], p[1]); cx.strokeStyle = "rgba(98,182,255,.8)"; cx.lineWidth = 0.35; cx.stroke(); }
+    // 射線
+    const n = C.ray.n, sp = C.ray.spreadDeg * Math.PI / 180, fx = v.x + Math.cos(v.hd) * 2, fy = v.y + Math.sin(v.hd) * 2;
+    for (let i = 0; i < n; i++) {
+      const a = v.hd + (n === 1 ? 0 : sp / 2 - (i * sp) / (n - 1)), d = (v.f ? v.f[i] : 1) * C.ray.len;
+      const col = d < 5 ? "#ff5d5d" : d < 12 ? "#ffd23f" : "#3ecf8e";
+      cx.beginPath(); cx.moveTo(v.x, v.y); cx.lineTo(v.x + Math.cos(a) * d, v.y + Math.sin(a) * d); cx.strokeStyle = col; cx.lineWidth = 0.16; cx.stroke();
+      cx.beginPath(); cx.arc(v.x + Math.cos(a) * d, v.y + Math.sin(a) * d, 0.45, 0, 7); cx.fillStyle = col; cx.fill();
+    }
+    // 車
+    cx.save(); cx.translate(v.x, v.y); cx.rotate(v.hd);
+    cx.fillStyle = app.act && app.act.kind === "ai" ? "#62b6ff" : app.act && app.act.kind === "expert" ? "#3ecf8e" : "#ff8a3d";
+    cx.fillRect(-2.25, -0.95, 4.5, 1.9); cx.fillStyle = "#14171c"; cx.fillRect(0.6, -0.8, 1.1, 1.6);
+    cx.restore();
+    cx.restore();
+    // 小地圖
+    const mw = 170, mh = 130, mx = W - mw - 12, my = 12;
+    cx.fillStyle = "rgba(20,23,28,.72)"; cx.fillRect(mx, my, mw, mh);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < tr.M; i += 8) { x0 = Math.min(x0, tr.xs[i]); x1 = Math.max(x1, tr.xs[i]); y0 = Math.min(y0, tr.ys[i]); y1 = Math.max(y1, tr.ys[i]); }
+    const k = Math.min((mw - 20) / (x1 - x0), (mh - 20) / (y1 - y0)), ox = mx + mw / 2 - k * (x0 + x1) / 2, oy = my + mh / 2 + k * (y0 + y1) / 2;
+    cx.beginPath(); for (let i = 0; i <= tr.M; i += 4) { const X = ox + k * tr.xs[i], Y = oy - k * tr.ys[i]; i ? cx.lineTo(X, Y) : cx.moveTo(X, Y); } cx.closePath(); cx.strokeStyle = "#a9b0ba"; cx.lineWidth = 3; cx.stroke();
+    cx.beginPath(); cx.arc(ox + k * v.x, oy - k * v.y, 6, 0, 7); cx.fillStyle = "#ff8a3d"; cx.fill();
+    // 文字
+    cx.font = `bold 26px ${FONT}`; cx.fillStyle = "#f3f1ea";
+    cx.fillText(T(TR[v.tr].spec.zh, TR[v.tr].spec.vi), 16, 38);
+    cx.font = `22px ${FONT}`;
+    const who = app.act ? { ai: T("🤖 AI 在開", "🤖 AI đang lái"), expert: T("👨‍🏫 模範駕駛在開", "👨‍🏫 Người lái mẫu đang lái"), human: T("🚗 你在開", "🚗 Bạn đang lái"), rescue: T("🎲 補教：把車開回中間", "🎲 Dạy thêm: đưa xe về giữa") }[app.act.kind] : "";
+    if (who) cx.fillText(who, 16, 72);
+    if (v.rec) { cx.fillStyle = "#ff5d5d"; cx.fillText(T("● 記錄中", "● Đang ghi"), 16, 104); }
+    if (app.act && app.act.paused) { cx.fillStyle = "#ffd23f"; cx.font = `bold 26px ${FONT}`; cx.fillText(T("拖動下面的方向盤，就開始（慢動作）", "Kéo vô lăng bên dưới để bắt đầu (chậm)"), 16, Hh - 24); }
+    if (v.prog) { cx.fillStyle = "#f3f1ea"; cx.font = `22px ${FONT}`; cx.fillText(T(`一圈的 ${pct(v.prog)}%`, `${pct(v.prog)}% một vòng`), 16, Hh - 60); }
+    drawMind();
+  }
+
+  const nc = $("netCv"), nx = nc.getContext("2d");
+  function drawMind() {
+    const v = app.view, net = app.act && app.act.net ? app.act.net : app.net, f = v.f || [];
+    nx.setTransform(1, 0, 0, 1, 0, 0); nx.clearRect(0, 0, nc.width, nc.height);
+    const ins = C.ray.n, hid = net ? net.H : C.net.hidden, X0 = 60, X1 = 270, X2 = 460, top = 20, bot = nc.height - 20;
+    const yi = (i, n) => top + ((bot - top) * (i + 0.5)) / n;
+    const z = net ? net.hiddenOf(f) : new Array(hid).fill(0), out = net ? net.predict(f) : 0;
+    if (net) { const { W1, W2 } = net.weights();
+      for (let h = 0; h < hid; h++) { for (let i = 0; i < ins; i++) { const w = W1[h][i]; nx.strokeStyle = w > 0 ? `rgba(255,138,61,${Math.min(0.6, Math.abs(w) / 3)})` : `rgba(98,182,255,${Math.min(0.6, Math.abs(w) / 3)})`; nx.lineWidth = 1.2; nx.beginPath(); nx.moveTo(X0, yi(i, ins)); nx.lineTo(X1, yi(h, hid)); nx.stroke(); }
+        const w = W2[h]; nx.strokeStyle = w > 0 ? `rgba(255,138,61,${Math.min(0.8, Math.abs(w))})` : `rgba(98,182,255,${Math.min(0.8, Math.abs(w))})`; nx.lineWidth = 2; nx.beginPath(); nx.moveTo(X1, yi(h, hid)); nx.lineTo(X2, nc.height / 2); nx.stroke(); } }
+    nx.font = `16px ${FONT}`; nx.textAlign = "right";
+    for (let i = 0; i < ins; i++) { const d = f[i] == null ? 1 : f[i]; nx.beginPath(); nx.arc(X0, yi(i, ins), 11, 0, 7); nx.fillStyle = `hsl(${Math.round(d * 120)},75%,55%)`; nx.fill();
+      nx.fillStyle = "#a9b0ba"; nx.fillText(i === 0 ? T("左", "trái") : i === ins - 1 ? T("右", "phải") : "", X0 - 16, yi(i, ins) + 5); }
+    for (let h = 0; h < hid; h++) { const a = z[h]; nx.beginPath(); nx.arc(X1, yi(h, hid), 8, 0, 7); nx.fillStyle = a > 0 ? `rgba(255,138,61,${0.25 + 0.75 * a})` : `rgba(98,182,255,${0.25 + 0.75 * -a})`; nx.fill(); }
+    nx.beginPath(); nx.arc(X2, nc.height / 2, 16, 0, 7); nx.fillStyle = "#ffd23f"; nx.fill();
+    nx.textAlign = "center"; nx.fillStyle = "#a9b0ba";
+    nx.fillText(T("射線", "tia"), X0, nc.height - 2); nx.fillText(T("神經元", "nơ-ron"), X1, nc.height - 2); nx.fillText(T("方向盤", "vô lăng"), X2, nc.height / 2 + 36);
+    // 方向盤指示條（cmd：正＝左）
+    const c = app.act && app.act.kind !== "ai" ? v.cmd : (net ? out : 0), fill = $("steerFill");
+    const w = Math.min(50, Math.abs(c) * 50); fill.style.width = w + "%"; fill.style.left = c > 0 ? 50 - w + "%" : "50%";
+    let say;
+    if (!net && !(app.act && app.act.kind !== "ai")) say = T("還沒訓練：先示範，再按「訓練」。", "Chưa huấn luyện: làm mẫu trước, rồi bấm «Huấn luyện».");
+    else { const L = (f[0] + f[1] + f[2]) / 3, R = (f[ins - 1] + f[ins - 2] + f[ins - 3]) / 3, dir = c > 0.08 ? T("往左轉", "quay trái") : c < -0.08 ? T("往右轉", "quay phải") : T("大致直走", "gần như đi thẳng");
+      const near = L < R - 0.04 ? T("左邊的路邊比較近", "mép đường bên trái gần hơn") : R < L - 0.04 ? T("右邊的路邊比較近", "mép đường bên phải gần hơn") : T("左右差不多遠", "hai bên xa gần như nhau");
+      say = (app.act && app.act.kind === "ai" ? T("AI 看到：", "AI thấy: ") : T("現在：", "Bây giờ: ")) + near + " → " + dir; }
+    $("say").textContent = say;
+    drawLoss();
+  }
+  const lc = $("lossCv"), lx = lc.getContext("2d");
+  function drawLoss() {
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, lc.width, lc.height);
+    const L = app.loss, n = Math.min(L.length, Math.ceil(app.lossShow));
+    lx.strokeStyle = "#39424f"; lx.strokeRect(30, 10, lc.width - 40, lc.height - 30);
+    if (n < 2) return;
+    const mx = Math.max(...L) || 1;
+    lx.beginPath(); for (let i = 0; i < n; i++) { const X = 30 + ((lc.width - 40) * i) / (L.length - 1), Y = lc.height - 20 - ((lc.height - 30) * L[i]) / mx; i ? lx.lineTo(X, Y) : lx.moveTo(X, Y); }
+    lx.strokeStyle = "#ffd23f"; lx.lineWidth = 3; lx.stroke();
+  }
+
+  // ── 動作：重播（模範駕駛、AI）、同學開（自己開、補教）
+  function frameOf(st, cmd, f) { return { x: st.x, y: st.y, hd: st.hd, steer: st.steer, cmd, f, prog: st.dist }; }
+  function playFrames(kind, trName, frames, opt, done) {
+    app.act = Object.assign({ kind, frames, i: 0, acc: 0, done }, opt || {});
+    app.view = Object.assign(app.view, { tr: trName, trail: [], rec: kind === "expert", prog: 0 });
+    renderActs();
+  }
+  function startHuman(kind, trName, start, done) {
+    const tr = TR[trName], car = M.makeCar(tr, start);
+    app.hcmd = 0;
+    app.act = { kind, car, tr, X: [], Y: [], i: 0, acc: 0, done, paused: kind === "rescue", calm: 0, slow: kind === "rescue" ? 0.5 : 1 };
+    app.view = Object.assign(app.view, { tr: trName, trail: [], rec: true, prog: 0 });
+    syncCar(car.state, 0); renderActs();
+  }
+  function syncCar(st, cmd, f) { const v = app.view; v.x = st.x; v.y = st.y; v.hd = st.hd; v.steer = st.steer; v.cmd = cmd; v.f = f || M.sense(TR[v.tr], st); }
+  function stopAct(keep) {
+    const a = app.act; if (!a) return; app.act = null; app.view.rec = false;
+    if (a.kind === "human" && keep && a.X.length) { app.data.X.push(...a.X); app.data.Y.push(...a.Y); }
+    renderActs(); renderStat();
+  }
+  let lastT = 0;
+  function tick(t) {
+    const dtReal = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+    const a = app.act;
+    if (a && (a.kind === "ai" || a.kind === "expert")) {
+      a.acc += dtReal * app.speed / C.car.dt;
+      while (a.acc >= 1 && a.i < a.frames.length) {
+        const fr = a.frames[a.i++]; a.acc -= 1;
+        if (fr.push) flash(T("💨 被推一下！", "💨 Bị đẩy một cái!"));
+        else { const v = app.view; v.x = fr.x; v.y = fr.y; v.hd = fr.hd; v.cmd = fr.cmd; v.f = fr.f; v.prog = fr.prog / TR[v.tr].len; if (a.kind === "ai" && a.i % 3 === 0) v.trail.push([fr.x, fr.y]); }
+      }
+      if (a.i >= a.frames.length) { const done = a.done; app.act = null; app.view.rec = false; if (done) done(); renderActs(); }
+    } else if (a && (a.kind === "human" || a.kind === "rescue")) {
+      if (app.keys.L || app.keys.R) app.target = Math.max(-1, Math.min(1, app.target + ((app.keys.L ? 1 : 0) - (app.keys.R ? 1 : 0)) * 2 * dtReal));
+      else if (!app.drag) app.target = 0;
+      const target = app.target;
+      if (a.paused && Math.abs(target) > 0.05) a.paused = false;
+      if (!a.paused) {
+        a.acc += dtReal * a.slow / C.car.dt;
+        const k = M.every(), tr = TR[app.view.tr];
+        while (a.acc >= 1) {
+          a.acc -= 1;
+          const m = C.steerHand * C.car.dt; app.hcmd += Math.max(-m, Math.min(m, target - app.hcmd));
+          const st = a.car.state;
+          if (a.i++ % k === 0) { a.X.push(M.sense(tr, st)); a.Y.push(app.hcmd); }
+          a.car.step(app.hcmd);
+          if (a.kind === "rescue") a.calm = M.isCalm(tr, st) ? a.calm + C.car.dt : 0;
+          const end = st.off ? "off" : a.kind === "rescue" && a.calm >= C.calm.sec ? "ok" : a.kind === "rescue" && st.t >= C.rescueMaxSec ? "ok" : a.kind === "human" && st.dist >= tr.len ? "lap" : null;
+          if (end) { finishHuman(a, end); break; }
+        }
+        if (app.act === a) { syncCar(a.car.state, app.hcmd); app.view.prog = a.kind === "human" ? a.car.state.dist / TR[app.view.tr].len : 0; if (a.i % 3 === 0) app.view.trail.push([a.car.state.x, a.car.state.y]); }
+      }
+    }
+    if (app.lossShow < app.loss.length) app.lossShow += dtReal * app.loss.length / 1.2;
+    draw();
+    if (!app.testing) requestAnimationFrame(tick);
+  }
+  function finishHuman(a, end) {
+    app.act = null; app.view.rec = false;
+    if (a.done) a.done(end, { X: a.X, Y: a.Y, off: end === "off" });
+    renderActs(); renderStat();
+  }
+  let flashT = 0;
+  function flash(msg) { const el = $("flash"); el.textContent = msg; el.style.display = "block"; clearTimeout(flashT); flashT = setTimeout(() => (el.style.display = "none"), 1100); }
+
+  // 模範駕駛一圈（資料＋畫面）
+  function expertLap(trName) {
+    const frames = [], d = M.recordLap(TR[trName], M.expertCmd, ST0, null, (st, cmd, rec, f) => frames.push(frameOf(st, cmd, f)));
+    return { frames, X: d.X, Y: d.Y };
+  }
+  function aiRun(trName, net) {
+    const frames = []; let pendingPush = false;
+    const r = M.runAI(TR[trName], net, ST0, C.aiLaps, (st, cmd, push, f) => { if (push) { frames.push({ push: true }); return; } frames.push(frameOf(st, cmd, f)); });
+    return { frames, r };
+  }
+  function train(X, Y, seed) {
+    const net = M.makeNet(M.inputSize(), M.makeRNG(seed));
+    const { loss } = net.train(X, Y, { rng: M.makeRNG(seed) });
+    app.loss = loss; app.lossShow = 0;
+    return net;
+  }
+
+  // ── 狀態列與按鈕
+  function renderStat() {
+    const h = app.hw, v = app.view;
+    const parts = [];
+    if (app.mode === "free") parts.push(T(`示範資料 <b>${app.data.X.length}</b> 筆`, `Dữ liệu mẫu <b>${app.data.X.length}</b>`));
+    else parts.push(T(`學號 <b>${h.id}</b>`, `MSSV <b>${h.id}</b>`));
+    if (app.mode === "hw" && h.step === 1) parts.push(T(`補教 <b>${h.rescues}/${C.minRescues}</b> 次`, `Dạy thêm <b>${h.rescues}/${C.minRescues}</b> lần`));
+    const net = app.mode === "free" ? app.net : app.hwNet;
+    parts.push(net ? T(`AI：已訓練（${app.netN} 筆）`, `AI: đã huấn luyện (${app.netN})`) : T("AI：還沒訓練", "AI: chưa huấn luyện"));
+    if (app.last) parts.push(T(`上一趟 AI：跑了 <b>${Math.round(app.last.dist)}</b> 公尺（一圈的 ${pct(app.last.frac)}%）${app.last.done ? "，跑完了" : "，出界"}`, `Lần trước AI: <b>${Math.round(app.last.dist)}</b> m (${pct(app.last.frac)}% vòng)${app.last.done ? ", chạy hết" : ", ra khỏi đường"}`));
+    $("stat").innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
+  }
+  function btn(id, cls, zh, vi, fn, dis) { return { id, cls, zh, vi, fn, dis }; }
+  function renderActs() {
+    const box = $("acts"), list = [], busy = !!app.act;
+    if (busy) list.push(btn("bStop", "", "⏹ 停", "⏹ Dừng", () => stopAct(app.act.kind === "human")));
+    else if (app.mode === "free") {
+      list.push(btn("bExp", "go", "👨‍🏫 模範駕駛示範一圈", "👨‍🏫 Người lái mẫu chạy 1 vòng", () => { const e = expertLap(app.track); playFrames("expert", app.track, e.frames, null, () => { app.data.X.push(...e.X); app.data.Y.push(...e.Y); renderStat(); tip(T(`模範駕駛開完一圈，加了 ${e.X.length} 筆資料。按「訓練」讓 AI 學。`, `Người lái mẫu chạy xong, thêm ${e.X.length} dữ liệu. Bấm «Huấn luyện».`)); }); }));
+      list.push(btn("bSelf", "", "🚗 自己開一圈", "🚗 Tự lái 1 vòng", () => startHuman("human", app.track, ST0, (end, rec) => { if (end === "off") tip(T("出界了，這一圈不算（資料不加）。", "Ra khỏi đường, vòng này không tính.")); else { app.data.X.push(...rec.X); app.data.Y.push(...rec.Y); tip(T(`開完一圈，加了 ${rec.X.length} 筆。`, `Xong một vòng, thêm ${rec.X.length} dữ liệu.`)); } })));
+      list.push(btn("bSc", "", "🎲 把車放歪（補教）", "🎲 Đặt xe lệch (dạy thêm)", () => doRescue((ok, rec) => { if (ok) { app.data.X.push(...rec.X); app.data.Y.push(...rec.Y); } })));
+      list.push(btn("bTr", "pri", "🧠 訓練", "🧠 Huấn luyện", () => { app.net = train(app.data.X, app.data.Y, 1); app.netN = app.data.X.length; renderStat(); renderActs(); tip(T("訓練好了，看「AI 在想什麼」裡的訓練曲線：AI 的答案愈來愈像示範。按「讓 AI 開」。", "Huấn luyện xong, xem đường cong huấn luyện trong «AI đang nghĩ gì»: AI ngày càng giống mẫu. Bấm «Cho AI lái».")); }, app.data.X.length < 20));
+      list.push(btn("bAI", "", "🤖 讓 AI 開", "🤖 Cho AI lái", () => { const { frames, r } = aiRun(app.track, app.net); playFrames("ai", app.track, frames, { net: app.net }, () => { app.last = r; renderStat(); tip(r.done ? T("AI 跑完一圈了！", "AI chạy hết một vòng!") : T(`AI 跑了 ${pct(r.frac)}% 就出界了。看看是不是在被推歪以後。`, `AI chạy ${pct(r.frac)}% thì ra khỏi đường. Có phải sau khi bị đẩy không?`)); }); }, !app.net));
+      list.push(btn("bClr", "ghost", "🗑 清除資料", "🗑 Xóa dữ liệu", () => { app.data = { X: [], Y: [] }; app.net = null; app.netN = 0; app.loss = []; app.last = null; renderStat(); renderActs(); }));
+    } else hwActs(list);
+    box.innerHTML = list.map((b) => `<button id="${b.id}" class="${b.cls}"${b.dis ? " disabled" : ""}>${T(b.zh, b.vi)}</button>`).join("");
+    list.forEach((b) => { $(b.id).onclick = b.fn; });
+    $("drive").style.opacity = busy && (app.act.kind === "human" || app.act.kind === "rescue") ? "1" : "0.45";
+    drawKnob();
+    renderStat();
+  }
+  function tip(s) { $("tip").textContent = s; }
+  function doRescue(cb) {
+    const tr = TR[app.track === "exam" && app.mode === "free" ? "exam" : "practice"], seedR = M.makeRNG((Date.now() & 0xffff) + 1);
+    const trName = app.mode === "free" ? app.track : "practice";
+    startHuman("rescue", trName, M.scatterStart(TR[trName], seedR), (end, rec) => {
+      if (end === "off") { tip(T("出界了，這一段不算，再按一次「把車放歪」。", "Ra khỏi đường, lần này không tính. Bấm «Đặt xe lệch» lần nữa.")); cb(false, rec); }
+      else { tip(T("救回來了！這一段的資料加進去了。", "Cứu được rồi! Dữ liệu lần này đã được thêm.")); cb(true, rec); }
+    });
+    tip(T("車子被放歪了。拖動方向盤就開始（慢動作），把車開回路中間、車頭擺正。", "Xe bị đặt lệch. Kéo vô lăng để bắt đầu (chậm), đưa xe về giữa đường, đầu xe thẳng."));
+  }
+
+  // ── 課後作業
+  const STEP = [
+    { zh: "① 模範駕駛示範", vi: "① Người lái mẫu" },
+    { zh: "② 補教：偏了怎麼救", vi: "② Dạy thêm: cứu khi lệch" },
+    { zh: "③ 考試路", vi: "③ Đường thi" },
+    { zh: "④ 繳交卡", vi: "④ Thẻ nộp bài" },
+  ];
+  function expertData() { if (!app.expert) app.expert = expertLap("practice"); return app.expert; }
+  function hwNet2() { const e = expertData(), h = app.hw; return train(e.X.concat(h.data2.X), e.Y.concat(h.data2.Y), M.seedFromId(h.id)); }
+  // 存檔依學號分開（共用手機時不會互相蓋掉）；w15ai_last 記最後一個學號，打開作業時先帶出來
+  function saveHW() { if (app.hw) { store.set("w15ai:" + app.hw.id, H.serialize(app.hw)); store.set("w15ai_last", app.hw.id); } }
+  const loadHW = (id) => H.restore(store.get("w15ai:" + H.normId(id)) || "");
+  function hwActs(list) {
+    const h = app.hw, ph = app.hwPhase;
+    if (h.step === 0) {
+      if (ph === 0) list.push(btn("h1a", "go", "▶ 看模範駕駛開一圈", "▶ Xem người lái mẫu chạy 1 vòng", () => { const e = expertData(); playFrames("expert", "practice", e.frames, null, () => { app.hwPhase = 1; tip(T(`模範駕駛開完一圈，記了 ${e.X.length} 筆。它一直開在路中間。按「訓練」。`, `Người lái mẫu chạy xong, ghi ${e.X.length} dữ liệu, luôn ở giữa đường. Bấm «Huấn luyện».`)); renderActs(); }); }));
+      if (ph === 1) list.push(btn("h1b", "pri", "🧠 訓練", "🧠 Huấn luyện", () => { const e = expertData(); app.hwNet = train(e.X, e.Y, M.seedFromId(h.id)); app.netN = e.X.length; app.hwPhase = 2; tip(T("訓練好了。按「讓 AI 開練習路」，注意看它被推一下以後會怎樣。", "Xong. Bấm «Cho AI lái đường tập», chú ý xem sau khi bị đẩy thì thế nào.")); renderActs(); }));
+      if (ph === 2) list.push(btn("h1c", "", "🤖 讓 AI 開練習路", "🤖 Cho AI lái đường tập", () => { const { frames, r } = aiRun("practice", app.hwNet); playFrames("ai", "practice", frames, { net: app.hwNet }, () => { app.last = r; H.finishStep(h, 1, { n: expertData().X.length, ...r }); app.hwPhase = 0; saveHW(); renderHW(); stepCard(1); }); }));
+    } else if (h.step === 1) {
+      if (!H.canTrain2(h)) list.push(btn("h2a", "go", `🎲 把車放歪（${h.rescues}/${C.minRescues}）`, `🎲 Đặt xe lệch (${h.rescues}/${C.minRescues})`, () => doRescue((ok, rec) => { if (ok && H.addRescue(h, rec)) { saveHW(); if (H.canTrain2(h)) tip(T(`補教 ${C.minRescues} 次了！按「再訓練」。`, `Đã dạy thêm ${C.minRescues} lần! Bấm «Huấn luyện lại».`)); } renderActs(); })));
+      else if (ph < 2) list.push(btn("h2b", "pri", "🧠 再訓練（示範＋補教）", "🧠 Huấn luyện lại (mẫu + dạy thêm)", () => { app.hwNet = hwNet2(); app.netN = expertData().X.length + h.data2.X.length; app.hwPhase = 2; tip(T("訓練好了。再讓 AI 開一次練習路，看看被推以後救不救得回來。", "Xong. Cho AI lái lại đường tập, xem bị đẩy có cứu được không.")); renderActs(); }));
+      else list.push(btn("h2c", "", "🤖 讓 AI 開練習路", "🤖 Cho AI lái đường tập", () => { const { frames, r } = aiRun("practice", app.hwNet); playFrames("ai", "practice", frames, { net: app.hwNet }, () => { app.last = r; H.finishStep(h, 2, { n: expertData().X.length + h.data2.X.length, ...r }); app.hwPhase = 0; saveHW(); renderHW(); stepCard(2); }); }));
+    } else if (h.step === 2) {
+      list.push(btn("h3a", "go", "🤖 讓 AI 開考試路（沒看過的路）", "🤖 Cho AI lái đường thi (chưa thấy)", () => { if (!app.hwNet) app.hwNet = hwNet2(); const { frames, r } = aiRun("exam", app.hwNet); playFrames("ai", "exam", frames, { net: app.hwNet }, () => { app.last = r; H.finishStep(h, 3, { n: expertData().X.length + h.data2.X.length, ...r }); saveHW(); renderHW(); stepCard(3); }); }));
+    } else list.push(btn("h4", "pri", "📄 看繳交卡", "📄 Xem thẻ nộp bài", submitCard));
+  }
+  function renderHW() {
+    const h = app.hw;
+    $("hwWho").textContent = T(`課後作業・學號 ${h.id}`, `Bài tập · MSSV ${h.id}`);
+    $("hwSteps").innerHTML = STEP.map((s, i) => { const done = i < 3 ? i < h.step : h.step >= 3, cur = i === Math.min(h.step, 3) && !done;
+      return `<div class="${done ? "ok" : cur ? "cur" : ""}" data-i="${i}">${T(s.zh, s.vi)}<br>${done ? T("✔ 看結果", "✔ Xem") : cur ? "▶" : "🔒"}</div>`; }).join("");
+    $("hwSteps").querySelectorAll("div.ok").forEach((el) => { el.onclick = () => (+el.dataset.i === 3 ? submitCard() : stepCard(+el.dataset.i + 1)); });
+    renderActs();
+  }
+  function stepTable(upto) {
+    const h = app.hw, rows = [1, 2, 3].filter((k) => k <= upto && h["s" + k]);
+    return `<table><tr><th>${T("步驟", "Bước")}</th><th>${T("資料", "Dữ liệu")}</th><th>${T("AI 跑了", "AI chạy")}</th><th>${T("一圈的", "Vòng")}</th><th>${T("結果", "Kết quả")}</th></tr>` +
+      rows.map((k) => { const s = h["s" + k]; return `<tr><td>${T(STEP[k - 1].zh, STEP[k - 1].vi)}</td><td>${s.n}</td><td>${s.dist} m</td><td>${pct(s.frac)}%</td><td class="${s.done ? "ok" : "bad"}">${s.done ? T("跑完", "Hết vòng") : T("出界", "Ra đường")}</td></tr>`; }).join("") + "</table>";
+  }
+  function stepCard(k) {
+    const h = app.hw, s = h["s" + k]; if (!s) return;
+    let see = "", next = "";
+    if (k === 1) { see = s.done ? T("這次 AI 跑完了！有時候網路剛好學得不錯。大多數同學的 AI 在這一步會出界。", "Lần này AI chạy hết! Đôi khi mạng học khá tốt. Phần lớn các bạn, AI sẽ ra khỏi đường ở bước này.")
+        : T(`AI 跑了 ${s.dist} 公尺（一圈的 ${pct(s.frac)}%）就出界了。它只看過模範駕駛開在中間的畫面；被推歪以後，看到的是沒看過的畫面，不知道怎麼救。這就是第 2 節的「麻煩一：沒看過就不會」。`, `AI chạy ${s.dist} m (${pct(s.frac)}% vòng) thì ra khỏi đường. Nó chỉ thấy cảnh người lái mẫu ở giữa đường; bị đẩy lệch thì gặp cảnh chưa thấy, không biết cứu. Đây là «rắc rối 1» của tiết 2.`);
+      next = T(`下一步：② 按「把車放歪」，自己示範把車開回中間，補教 ${C.minRescues} 次。`, `Bước tiếp: ② bấm «Đặt xe lệch», tự lái đưa xe về giữa, dạy thêm ${C.minRescues} lần.`); }
+    if (k === 2) { const a = h.s1; see = s.frac > a.frac + 0.001 ? T(`補教以後，AI 從一圈的 ${pct(a.frac)}% 進步到 ${pct(s.frac)}%。因為你示範了「偏了怎麼開回來」，AI 被推歪的時候，看到的畫面它看過了。`, `Sau khi dạy thêm, AI từ ${pct(a.frac)}% lên ${pct(s.frac)}% vòng. Vì bạn đã làm mẫu «lệch thì đưa về», khi bị đẩy lệch AI gặp cảnh nó đã thấy.`)
+        : s.done && a.done ? T("兩次都跑完了。", "Cả hai lần đều chạy hết.") : T("這次沒有比較好。可能補教的示範還不夠穩。可以按「重做這一步」，再補教一次試試。", "Lần này không tốt hơn. Có thể phần dạy thêm chưa đủ ổn. Bấm «Làm lại bước này» để thử lại.");
+      next = T("下一步：③ 讓同一個 AI 開一條它沒看過的考試路。", "Bước tiếp: ③ cho cùng AI lái đường thi nó chưa thấy."); }
+    if (k === 3) { see = s.done ? T("考試路比練習路窄、彎法也不一樣，AI 還是跑完了：它學到的是「看路邊在哪裡就怎麼轉」，不是背下練習路。", "Đường thi hẹp hơn, cua khác, AI vẫn chạy hết: nó học «nhìn mép đường để quay», không học thuộc đường tập.")
+        : T(`AI 在考試路跑了一圈的 ${pct(s.frac)}%。考試路比較窄、彎法也不同，AI 沒看過這種路，所以出界。真正的端到端也一樣：要在哪裡開，就要有那裡的資料。`, `AI chạy ${pct(s.frac)}% đường thi. Đường thi hẹp hơn, cua khác, AI chưa thấy nên ra khỏi đường. Đầu-cuối thật cũng vậy: lái ở đâu thì cần dữ liệu ở đó.`);
+      next = T("三步都做完了，按「看繳交卡」，截圖傳到 LINE 群組。", "Xong ba bước, bấm «Xem thẻ nộp bài», chụp màn hình gửi nhóm LINE."); }
+    modal(`<h2>${T(STEP[k - 1].zh, STEP[k - 1].vi)}：${T("結果", "Kết quả")}</h2>${stepTable(k)}
+      <div style="margin-top:10px;font-weight:700">${T("這一步看到什麼？", "Bước này thấy gì?")}</div><div class="say">${see}</div>
+      <div class="note" style="margin-top:8px">${next}<br>${T("之後要再看，按上面作業進度裡打勾的那一格。", "Muốn xem lại, bấm ô đã đánh dấu ở thanh tiến độ phía trên.")}</div>
+      <div class="row">${k > 1 ? `<button class="ghost" id="mRedo">${T("重做這一步", "Làm lại bước này")}</button>` : ""}<button class="pri" id="mOk">${k === 3 ? T("看繳交卡 ▶", "Xem thẻ nộp bài ▶") : T("繼續 ▶", "Tiếp tục ▶")}</button></div>`);
+    $("mOk").onclick = () => { closeModal(); if (k === 3) submitCard(); };
+    // 重做會清掉這一步和後面的步驟（② 連補教資料一起清），所以要按兩次：第一次只把按鈕改成確認（redoArm）
+    // ① 不給重做：① 只用模範駕駛的資料、種子由學號決定，重做結果一模一樣
+    let redoArm = false;
+    if ($("mRedo")) $("mRedo").onclick = () => {
+      if (!redoArm) { redoArm = true; $("mRedo").textContent = k === 2 ? T(`確定重做？${C.minRescues} 次補教和 ③ 會清掉`, `Chắc chắn? ${C.minRescues} lần dạy thêm và bước ③ sẽ bị xóa`) : T("確定重做 ③？", "Chắc chắn làm lại ③?"); $("mRedo").classList.add("pri"); return; }
+      closeModal(); H.redo(h, k); app.hwPhase = 0; app.hwNet = null; saveHW(); renderHW(); tip(T("重做這一步：後面的步驟也要重做。", "Làm lại bước này: các bước sau cũng phải làm lại."));
+    };
+  }
+  function submitCard() {
+    const h = app.hw; if (h.step < 3) return;
+    const code = H.code(h), when = new Date(h.done || Date.now());
+    const ts = `${when.getFullYear()}/${when.getMonth() + 1}/${when.getDate()} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+    const txt = `${T("第15週 AI 駕訓班 課後作業", "Tuần 15 Bài tập Trường lái AI")}\n${T("學號", "MSSV")} ${h.id}\n` + [1, 2, 3].map((k) => { const s = h["s" + k]; return `${T(STEP[k - 1].zh, STEP[k - 1].vi)}: n ${s.n} | ${s.dist} m | ${pct(s.frac)}% | ${s.done ? T("跑完", "hết vòng") : T("出界", "ra đường")}`; }).join("\n") + `\n${T("完成時間", "Hoàn thành")} ${ts}\n${T("驗證碼", "Mã xác nhận")} ${code}`;
+    modal(`<h2>${T("繳交卡：第 15 週 AI 駕訓班", "Thẻ nộp bài: Tuần 15 Trường lái AI")}</h2>
+      <div class="note">${T("學號", "MSSV")} <b style="color:var(--ink)">${h.id}</b>・${T("完成時間", "Hoàn thành")} ${ts}</div>${stepTable(3)}
+      <div style="margin-top:10px">${T("驗證碼", "Mã xác nhận")}　<span class="code" id="codeOut">${code}</span></div>
+      <div class="note" style="margin-top:6px">${T("把這張卡截圖，傳到 LINE 群組。", "Chụp màn hình thẻ này, gửi vào nhóm LINE.")}</div>
+      <div class="row"><button class="ghost" id="mCopy">${T("複製文字", "Sao chép")}</button><button class="pri" id="mOk">${T("關閉", "Đóng")}</button></div>`);
+    $("mOk").onclick = closeModal;
+    $("mCopy").onclick = () => { try { navigator.clipboard.writeText(txt).then(() => flash(T("已複製", "Đã sao chép"))); } catch (e) {} };
+  }
+  function modal(html) { $("mbox").innerHTML = html; $("modal").style.display = "flex"; }
+  function closeModal() { $("modal").style.display = "none"; }
+
+  function enterHW(id, fresh) {
+    let h = fresh ? null : loadHW(id);
+    if (!h || h.id !== H.normId(id)) h = H.newHW(id);
+    app.hw = h; app.mode = "hw"; app.hwPhase = 0; app.hwNet = null; app.last = null; app.loss = []; app.lossShow = 0;
+    app.track = "practice"; resetView("practice"); saveHW();
+    $("hwBar").style.display = ""; $("freeBar").style.display = "none"; $("hwBtn").style.display = "none";
+    renderHW();
+    tip(h.step === 0 ? T("① 先看模範駕駛開一圈，再訓練，再讓 AI 開。", "① Xem người lái mẫu chạy 1 vòng, huấn luyện, rồi cho AI lái.") : T("接著做上次沒做完的步驟。", "Làm tiếp bước còn dở lần trước."));
+  }
+  function askId() {
+    const saved = loadHW(store.get("w15ai_last") || "");
+    modal(`<h2>${T("課後作業：AI 駕訓班", "Bài tập: Trường lái AI")}</h2>
+      <ul><li>${T("① 看模範駕駛開一圈 → 訓練 → 讓 AI 開練習路", "① Xem người lái mẫu → huấn luyện → AI lái đường tập")}</li>
+      <li>${T(`② 把車放歪、自己開回中間，補教 ${C.minRescues} 次 → 再訓練 → AI 再開練習路`, `② Đặt xe lệch, tự lái về giữa, dạy thêm ${C.minRescues} lần → huấn luyện lại → AI lái lại`)}</li>
+      <li>${T("③ 讓同一個 AI 開沒看過的考試路", "③ Cho cùng AI lái đường thi chưa thấy")}</li>
+      <li>${T("④ 繳交卡截圖，傳到 LINE 群組", "④ Chụp thẻ nộp bài, gửi nhóm LINE")}</li></ul>
+      <div class="row">${T("學號", "MSSV")} <input id="idIn" placeholder="A012" value="${saved ? saved.id : ""}" autocapitalize="characters"></div>
+      <div class="note">${T("請用 Safari 或 Chrome 打開這個網頁，不要在 LINE 裡面直接開，作業才不會不見。資料只存在這支手機。", "Hãy mở trang này bằng Safari hoặc Chrome, đừng mở ngay trong LINE, để bài làm không bị mất. Dữ liệu chỉ lưu trong điện thoại này.")}</div>
+      <div class="note bad" id="idErr"></div>
+      <div class="row"><button class="ghost" id="mNo">${T("取消", "Hủy")}</button>${saved ? `<button class="ghost" id="mNew">${T("重新開始", "Làm lại từ đầu")}</button>` : ""}<button class="pri" id="mGo">${saved ? T("繼續作業 ▶", "Làm tiếp ▶") : T("開始 ▶", "Bắt đầu ▶")}</button></div>`);
+    const go = (fresh) => { const v = $("idIn").value; if (!H.validId(v)) { $("idErr").textContent = T("請輸入學號（英文字母和數字）", "Hãy nhập mã số sinh viên (chữ và số)"); return; } closeModal(); enterHW(v, fresh); };
+    $("mGo").onclick = () => go(false); $("mNo").onclick = closeModal; if (saved) $("mNew").onclick = () => go(true);
+  }
+  function exitHW() { stopAct(false); app.mode = "free"; app.hw = null; app.last = null; $("hwBar").style.display = "none"; $("freeBar").style.display = ""; $("hwBtn").style.display = ""; resetView(app.track); renderActs(); tip(""); }
+
+  // ── 老師檢查頁：輸入學號＋卡上數字，算應得的驗證碼
+  function teacherPage() {
+    document.querySelector(".wrap").innerHTML = `<h1>AI 駕訓班：老師檢查頁</h1>
+      <div class="note">輸入學號和繳交卡上三步的數字（資料筆數、AI 跑了幾公尺、一圈的幾 %、跑完或出界），按「計算」。同學的開車資料只在他自己的手機，這裡只檢查卡上的數字有沒有被改過。</div>
+      <div class="row">學號 <input id="tId" placeholder="A012"></div>
+      ${[1, 2, 3].map((k) => `<div class="row">${["① 模範駕駛示範", "② 補教", "③ 考試路"][k - 1]}　筆數 <input class="tiny" id="tn${k}">　公尺 <input class="tiny" id="td${k}">　% <input class="tiny" id="tf${k}">　<label><input type="checkbox" id="tk${k}" style="width:auto"> 跑完</label></div>`).join("")}
+      <div class="row"><button class="pri" id="tGo">計算</button></div><div id="tOut"></div>`;
+    $("tGo").onclick = () => {
+      const id = $("tId").value; if (!H.validId(id)) { $("tOut").innerHTML = '<div class="bad">學號格式不對</div>'; return; }
+      const num = (id) => parseFloat(String($(id).value).replace(/%/g, "").trim()) || 0;   // 「42%」也算 42
+      const steps = [1, 2, 3].map((k) => ({ n: num("tn" + k), dist: num("td" + k), frac: num("tf" + k) / 100, done: $("tk" + k).checked }));
+      $("tOut").innerHTML = `<div class="card">學號 ${H.normId(id)}　應得的驗證碼　<span class="code">${M.hwCode(id, steps)}</span></div>`;
+    };
+    if (q.has("tid")) $("tId").value = q.get("tid");
+  }
+
+  // ── 語言、速度、路、方向鈕
+  function applyLang() { document.body.className = "L-" + app.lang; $("langBtn").textContent = app.lang === "vi" ? "中文" : "Tiếng Việt"; document.documentElement.lang = app.lang === "vi" ? "vi" : "zh-Hant"; store.set("w15lang", app.lang); renderActs(); if (app.hw) renderHW(); renderTrackBtns(); }
+  function renderTrackBtns() { $("trP").textContent = T("練習路", "Đường tập"); $("trE").textContent = T("考試路", "Đường thi"); $("trP").className = app.track === "practice" ? "pri" : "ghost"; $("trE").className = app.track === "exam" ? "pri" : "ghost"; }
+  function setSpeed(v) { app.speed = v; document.querySelectorAll("#speedRow button").forEach((b) => b.classList.toggle("sel", +b.dataset.sp === v)); }
+  // 方向盤滑桿：手指（或滑鼠）放在哪裡，方向盤就要轉多少；放開、手指滑出、來電、切 App 都回正
+  function drawKnob() { const w = $("wheel"), k = $("wknob"); if (!w || !k) return; const half = w.clientWidth / 2 - 26; k.style.left = `calc(50% - 26px + ${(-app.target * half).toFixed(1)}px)`; }
+  function wheelSet(e) { const w = $("wheel"), r = w.getBoundingClientRect(), half = r.width / 2 - 26; app.target = Math.max(-1, Math.min(1, -(e.clientX - (r.left + r.width / 2)) / half)); drawKnob(); }
+  function releaseAll() { app.keys.L = app.keys.R = false; app.drag = false; app.target = 0; drawKnob(); }
+  function setupWheel() {
+    const w = $("wheel");
+    w.addEventListener("pointerdown", (e) => { e.preventDefault(); app.drag = true; try { w.setPointerCapture(e.pointerId); } catch (x) {} wheelSet(e); });
+    w.addEventListener("pointermove", (e) => { if (app.drag) wheelSet(e); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => w.addEventListener(t, releaseAll));
+    w.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+
+  function init() {
+    if (q.get("teacher") === "1") { document.body.className = "L-zh"; teacherPage(); return; }
+    resetView("practice");
+    $("langBtn").onclick = () => { app.lang = app.lang === "vi" ? "zh" : "vi"; applyLang(); };
+    $("hwBtn").onclick = askId; $("hwExit").onclick = exitHW;
+    $("trP").onclick = () => { if (app.act) return; app.track = "practice"; resetView("practice"); renderTrackBtns(); };
+    $("trE").onclick = () => { if (app.act) return; app.track = "exam"; resetView("exam"); renderTrackBtns(); };
+    document.querySelectorAll("#speedRow button").forEach((b) => (b.onclick = () => setSpeed(+b.dataset.sp)));
+    setupWheel();
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+    window.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { app.keys.L = true; e.preventDefault(); } if (e.key === "ArrowRight") { app.keys.R = true; e.preventDefault(); } });
+    window.addEventListener("keyup", (e) => { if (e.key === "ArrowLeft") app.keys.L = false; if (e.key === "ArrowRight") app.keys.R = false; });
+    $("modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+    setSpeed(2); applyLang();
+    tip(T("先按「模範駕駛示範一圈」，再按「訓練」，再按「讓 AI 開」。", "Bấm «Người lái mẫu chạy 1 vòng», rồi «Huấn luyện», rồi «Cho AI lái»."));
+    if (q.get("hw") === "1" && !(TEST_HOOKS && q.has("auto"))) askId();
+    if (TEST_HOOKS && q.has("auto")) autoRun(q.get("auto"));
+    if (TEST_HOOKS && q.get("selftest") === "release") {
+      const w = $("wheel"), r = w.getBoundingClientRect(), ev = (t, x) => w.dispatchEvent(new PointerEvent(t, { pointerId: 1, bubbles: true, clientX: x }));
+      ev("pointerdown", r.left + 10); const a = app.target; ev("pointercancel", r.left + 10); const b = app.target;
+      ev("pointerdown", r.right - 10); const c = app.target; window.dispatchEvent(new Event("blur")); const d = app.target;
+      app.keys.L = true; window.dispatchEvent(new Event("blur")); const e2 = app.keys.L;
+      const ok = a > 0.9 && b === 0 && c < -0.9 && d === 0 && e2 === false;
+      console.log(ok ? "release ok" : `release FAIL ${a} ${b} ${c} ${d} ${e2}`); document.title = ok ? "release ok" : `release FAIL ${a} ${b} ${c} ${d} ${e2}`;
+    }
+    if (TEST_HOOKS && q.get("selftest") === "width") setTimeout(() => { document.title = "W " + document.documentElement.scrollWidth + " of " + window.innerWidth; console.log(document.title); }, 300);   // 檢查用：頁面有沒有橫向捲動
+    requestAnimationFrame(tick);
+  }
+  // 檢查用：用指定學號跑完三步（② 用模擬同學補教），直接打開繳交卡
+  function autoRun(id) {
+    enterHW(id, true); const h = app.hw, e = expertData(), seed = M.seedFromId(h.id);
+    let net = train(e.X, e.Y, seed); let r = M.runAI(TR.practice, net, ST0, C.aiLaps); H.finishStep(h, 1, { n: e.X.length, ...r });
+    const rr = M.makeRNG(seed * 7919 + 1);
+    for (let t = 0; t < 60 && !H.canTrain2(h); t++) H.addRescue(h, M.recordRescue(TR.practice, M.studentCmd, M.scatterStart(TR.practice, rr), C.rescueMaxSec, rr));
+    net = hwNet2(); r = M.runAI(TR.practice, net, ST0, C.aiLaps); H.finishStep(h, 2, { n: e.X.length + h.data2.X.length, ...r });
+    r = M.runAI(TR.exam, net, ST0, C.aiLaps); H.finishStep(h, 3, { n: e.X.length + h.data2.X.length, ...r });
+    app.hwNet = net; app.netN = e.X.length + h.data2.X.length; saveHW(); renderHW(); submitCard();
+    const code = H.code(h); console.log("AUTO", h.id, JSON.stringify([h.s1, h.s2, h.s3]), code); document.title = "AUTO " + code;
+  }
+  // 檢查用：真的按畫面上的按鈕、一格一格跑 tick，補教時用方向鈕自動把車開回中間（selftest=flow）
+  function flowTest() {
+    app.testing = true; let t = 1000, guard = 0;
+    const click = (id) => { const b = $(id); if (!b || b.disabled) throw new Error("按不到 " + id); b.click(); };
+    const run = () => { for (let n = 0; app.act && n < 40000; n++) { if (app.act.kind === "rescue") steerBack(); t += 50; tick(t); } if (app.act) throw new Error("動作跑不完 " + app.act.kind + " paused=" + app.act.paused); releaseAll(); };
+    function steerBack() { const a = app.act, want = M.expertCmd(a.tr, a.car); app.drag = true; app.target = Math.abs(want) < 0.06 && a.paused ? 0.1 : want; }
+    try {
+      // 自由練習
+      click("bExp"); run(); if (app.data.X.length < 300) throw new Error("模範駕駛資料太少 " + app.data.X.length);
+      click("bTr"); click("bAI"); run(); if (!app.last) throw new Error("AI 沒跑");
+      click("bSc"); run();
+      // 作業
+      enterHW("T001", true);
+      click("h1a"); run(); click("h1b"); click("h1c"); run(); if (app.hw.step !== 1) throw new Error("① 沒記到"); closeModal();
+      for (guard = 0; !H.canTrain2(app.hw) && guard < 40; guard++) { click("h2a"); run(); }
+      if (!H.canTrain2(app.hw)) throw new Error("補教不到 5 次");
+      click("h2b"); click("h2c"); run(); if (app.hw.step !== 2) throw new Error("② 沒記到"); closeModal();
+      click("h3a"); run(); if (app.hw.step !== 3) throw new Error("③ 沒記到");
+      const restored = loadHW("T001"); if (!restored || restored.step !== 3) throw new Error("存檔不對");
+      const h = app.hw, msg = `FLOW ok tries=${guard} s1=${pct(h.s1.frac)}% s2=${pct(h.s2.frac)}% s3=${pct(h.s3.frac)}% ${H.code(h)} redo-ok`;
+      stepCard(1); if ($("mRedo")) throw new Error("① 不該有重做鍵"); closeModal();
+      stepCard(2); $("mRedo").click(); if (app.hw.step !== 3) throw new Error("按一次就重做了"); $("mRedo").click(); if (app.hw.step !== 1 || app.hw.rescues !== 0) throw new Error("按兩次沒有重做");
+      console.log(msg); document.title = msg;
+    } catch (e) { console.log("FLOW FAIL " + e.message); document.title = "FLOW FAIL " + e.message; }
+  }
+  // 截圖用（selftest=shot）：模範駕駛一圈＋訓練，AI 開到第一次被推之後一下下就停住
+  function shotState() {
+    const e = expertLap("practice"); app.data.X.push(...e.X); app.data.Y.push(...e.Y);
+    app.net = train(app.data.X, app.data.Y, 1); app.netN = app.data.X.length; app.lossShow = app.loss.length;
+    const { frames, r } = aiRun("practice", app.net); app.last = null;
+    const pi = frames.findIndex((f) => f.push), k = Math.min(frames.length - 1, pi + 14);
+    app.act = { kind: "ai", frames, i: k, acc: 0, net: app.net };
+    for (let i = 0; i <= k; i++) { const fr = frames[i]; if (fr.push) continue; Object.assign(app.view, { x: fr.x, y: fr.y, hd: fr.hd, cmd: fr.cmd, f: fr.f, prog: fr.prog / TR.practice.len }); if (i % 3 === 0) app.view.trail.push([fr.x, fr.y]); }
+    app.testing = true; app.speed = 0; renderStat(); draw(); flash(T("💨 被推一下！", "💨 Bị đẩy một cái!"));
+  }
+  init();
+  if (TEST_HOOKS && q.get("selftest") === "flow") flowTest();
+  if (TEST_HOOKS && q.get("selftest") === "shot") shotState();
+})();
+</script>
+</body>
+</html>
