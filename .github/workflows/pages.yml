@@ -50,6 +50,7 @@ on:
       - '第十六週(12-24)/Nguyen_ly_xe_tu_lai_Tuan_16_Tai_lieu_hoc_tap.pdf'
       - '第十七週(12-31)/自動駕駛原理_第十七週_課程講義.pdf'
       - '第十七週(12-31)/Nguyen_ly_xe_tu_lai_Tuan_17_Tai_lieu_hoc_tap.pdf'
+      - '第十八週(01-07)/第十八週_期末考_試題_測試版.html'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -120,6 +121,7 @@ jobs:
             第十六週(12-24)/Nguyen_ly_xe_tu_lai_Tuan_16_Tai_lieu_hoc_tap.pdf
             第十七週(12-31)/自動駕駛原理_第十七週_課程講義.pdf
             第十七週(12-31)/Nguyen_ly_xe_tu_lai_Tuan_17_Tai_lieu_hoc_tap.pdf
+            第十八週(01-07)/第十八週_期末考_試題_測試版.html
           sparse-checkout-cone-mode: false
 
       - name: Configure GitHub Pages
@@ -128,7 +130,7 @@ jobs:
       - name: Prepare the public student pages
         shell: bash
         run: |
-          mkdir -p _site/week2/levels _site/week3/lab _site/week3/answers _site/week4/sim _site/week5/spec _site/week5/hw _site/week6/spec _site/week6/hw _site/week7/nusc _site/week7/hw _site/week8/label _site/week8/review _site/week9/exam _site/week10/hw _site/week10/fish _site/week12/gps _site/week12/kalman _site/week12/pose _site/week13/plan _site/week13/drive _site/week14 _site/week14/pid _site/week15 _site/week15/ai _site/week16 _site/week17
+          mkdir -p _site/week2/levels _site/week3/lab _site/week3/answers _site/week4/sim _site/week5/spec _site/week5/hw _site/week6/spec _site/week6/hw _site/week7/nusc _site/week7/hw _site/week8/label _site/week8/review _site/week9/exam _site/week10/hw _site/week10/fish _site/week12/gps _site/week12/kalman _site/week12/pose _site/week13/plan _site/week13/drive _site/week14 _site/week14/pid _site/week15 _site/week15/ai _site/week16 _site/week17 _site/week18/exam-test
           cp -- '第二週(09-17)/第1節_分級練習_30題隨機抽題.html' _site/index.html
           cp -- '第二週(09-17)/第1節_分級練習_30題隨機抽題.html' _site/week2/levels/index.html
           cp -- '第三週(09-24)/第三週_感測器實驗室.html' _site/week3/lab/index.html
@@ -196,6 +198,8 @@ jobs:
           # 第十七週：學生講義（中文／越南文 PDF）
           cp -- '第十七週(12-31)/自動駕駛原理_第十七週_課程講義.pdf' _site/week17/note-zh.pdf
           cp -- '第十七週(12-31)/Nguyen_ly_xe_tu_lai_Tuan_17_Tai_lieu_hoc_tap.pdf' _site/week17/note-vi.pdf
+          # 第十八週：交卷測試頁（35 題都是假題目，只用來試手機交卷；試完就拿掉）
+          cp -- '第十八週(01-07)/第十八週_期末考_試題_測試版.html' _site/week18/exam-test/index.html
 
       - name: Upload the website
         uses: actions/upload-pages-artifact@v4
